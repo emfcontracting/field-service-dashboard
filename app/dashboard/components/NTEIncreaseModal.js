@@ -7,6 +7,7 @@
 import { useState, useEffect } from 'react';
 import { getCurrentNteCeiling, markSubmittedToCBRE } from '../../mobile/services/quoteService';
 import { RATES, calcBillable, calcEstimate } from '@/lib/billing';
+import { billableComments } from '@/lib/commentsSplit';
 
 // Rates and formula: lib/billing.js (RATES.RT / OT / MILEAGE / MARKUP / ADMIN_HOURS).
 
@@ -246,10 +247,14 @@ export default function NTEIncreaseModal({
   // estimate and reconciliation modes — the comments typically contain the
   // CBRE-imported job description plus tech notes, which is a much better
   // starting point for the description than a blank textarea.
+  // What the technicians WROTE (tech_comments, or the human part of the legacy
+  // log) — not work_orders.comments, which since the comments/notes split is the
+  // system activity log (check-ins, CBRE imports, flags). Same source as the
+  // invoice and the CBRE dialog.
   const fillFromComments = () => {
-    const comments = (workOrder.comments || '').trim();
+    const comments = billableComments(workOrder).trim();
     if (!comments) {
-      alert('No comments on this work order yet — nothing to copy.');
+      alert('No technician comments on this work order yet — nothing to copy.');
       return;
     }
     if (formData.description.trim() && !confirm('Replace the current description with the work order comments?')) {
@@ -630,12 +635,12 @@ Final Cost Breakdown:
               <label className="block text-sm text-slate-400">
                 Description of Additional Work <span className="text-red-400">*</span>
               </label>
-              {(workOrder.comments && workOrder.comments.trim()) && (
+              {billableComments(workOrder).trim() && (
                 <button
                   type="button"
                   onClick={fillFromComments}
                   className="text-xs bg-purple-700 hover:bg-purple-600 text-white px-3 py-1 rounded transition"
-                  title="Copy work order comments into description"
+                  title="Copy the technicians' comments (not the activity log) into the description"
                 >
                   ✨ Auto-fill from comments
                 </button>

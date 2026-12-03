@@ -5,7 +5,7 @@
 // 1040-ES due dates. Planning numbers only — not tax advice.
 import { useEffect, useMemo, useState } from 'react';
 import { useLang } from '@/app/contractor/components/LangProvider';
-import { apiFetch } from '@/lib/apiClient';
+import { contractorFetch } from '@/lib/contractorClient';
 import { contractorApi } from '@/lib/contractorClient';
 import { parseDate, fmtDate, fmtDateShort, daysBetweenET } from '@/lib/dates';
 import { NEC_THRESHOLD, ESTIMATED_TAX_DUE } from '@/lib/taxEstimate';
@@ -49,7 +49,7 @@ export default function YearOverview({ user, year }) {
     // not run yet) must not blank out the others.
     Promise.allSettled([
       contractorApi.invoices(),
-      apiFetch(`/api/contractor/tax-records?user_id=${user.user_id}&year=${year}&sync=1`).then(async r => {
+      contractorFetch(`/api/contractor/tax-records?user_id=${user.user_id}&year=${year}&sync=1`).then(async r => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
         return d;
@@ -73,7 +73,7 @@ export default function YearOverview({ user, year }) {
 
   async function downloadPackage() {
     try {
-      const res = await apiFetch('/api/contractor/tax-export', {
+      const res = await contractorFetch('/api/contractor/tax-export', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: user.user_id, year, format: 'master-xlsx' }),
       });

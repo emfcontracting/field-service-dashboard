@@ -8,7 +8,7 @@ import { readContractorSession, saveContractorSession } from '@/lib/contractorSe
 import { fmtDate, fmtDateTime, parseDate, dateKeyET } from '@/lib/dates';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
-import { apiFetch } from '@/lib/apiClient';
+import { contractorFetch } from '@/lib/contractorClient';
 import { contractorApi } from '@/lib/contractorClient';
 import { EmfReviewPanel } from '../../components/EmfReview';
 import PaymentsPanel from '../../components/PaymentsPanel';
@@ -75,7 +75,7 @@ export default function ViewInvoice() {
     setMessage(null);
     
     try {
-      const response = await apiFetch(`/api/contractor/invoice-pdf/${invoiceId}`);
+      const response = await contractorFetch(`/api/contractor/invoice-pdf/${invoiceId}`);
       
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));

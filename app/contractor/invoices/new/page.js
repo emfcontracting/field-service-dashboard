@@ -12,8 +12,7 @@ import {
   parseLocalDate,
   getNowEST 
 } from '../../../mobile/utils/dateUtils';
-import { apiFetch } from '@/lib/apiClient';
-import { contractorApi } from '@/lib/contractorClient';
+import { contractorApi, contractorFetch } from '@/lib/contractorClient';
 import { lastBillingWeek } from '@/lib/billingWeek';
 import { fmtDate } from '@/lib/dates';
 

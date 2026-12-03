@@ -9,7 +9,7 @@ import EstimateForm from '@/app/contractor/components/EstimateForm';
 import { EstimatePill } from '@/app/contractor/components/EstimatePill';
 import { readContractorSession } from '@/lib/contractorSession';
 import { contractorApi } from '@/lib/contractorClient';
-import { apiFetch } from '@/lib/apiClient';
+import { contractorFetch } from '@/lib/contractorClient';
 import { fmtDate } from '@/lib/dates';
 
 const btn = (bg) => `px-4 py-2 rounded-lg font-bold text-sm ${bg} disabled:opacity-50`;
@@ -40,7 +40,7 @@ export default function EstimatePage() {
   }
   async function pdf() {
     try {
-      const res = await apiFetch(`/api/contractor/estimates/${id}/pdf`);
+      const res = await contractorFetch(`/api/contractor/estimates/${id}/pdf`);
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a'); a.href = url; a.download = `${data.estimate.estimate_number}.pdf`;

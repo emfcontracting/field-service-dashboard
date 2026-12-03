@@ -10,7 +10,7 @@ import {
   mergeCategories,
   groupCategories,
 } from '@/lib/taxRecordCategories';
-import { apiFetch } from '@/lib/apiClient';
+import { contractorFetch } from '@/lib/contractorClient';
 import { contractorApi } from '@/lib/contractorClient';
 
 // Wrapper required by Next.js 15: useSearchParams() needs a Suspense boundary
@@ -54,8 +54,8 @@ function TaxRecordsPrintContent() {
     setLoading(true);
     try {
       const [recordsRes, catsRes] = await Promise.all([
-        apiFetch(`/api/contractor/tax-records?user_id=${user.user_id}&year=${year}`),
-        apiFetch(`/api/contractor/tax-categories?user_id=${user.user_id}`),
+        contractorFetch(`/api/contractor/tax-records?user_id=${user.user_id}&year=${year}`),
+        contractorFetch(`/api/contractor/tax-categories?user_id=${user.user_id}`),
       ]);
       const recordsData = await recordsRes.json();
       const catsData    = await catsRes.json();

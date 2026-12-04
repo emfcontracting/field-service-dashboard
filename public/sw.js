@@ -1,5 +1,7 @@
 // Service Worker for EMF Mobile App - Offline Support + Push Notifications
-const CACHE_NAME = 'emf-mobile-v2';
+// v3: no longer caches API responses (they were served stale — and per URL,
+// not per signed-in user). Bumping the name clears the old cache on activate.
+const CACHE_NAME = 'emf-mobile-v3';
 const OFFLINE_URL = '/mobile/offline.html';
 
 // Files to cache for offline use
@@ -46,6 +48,13 @@ self.addEventListener('fetch', (event) => {
   
   // Only handle same-origin requests
   if (url.origin !== location.origin) {
+    return;
+  }
+
+  // Never cache data: API calls, non-GET requests and Supabase traffic always
+  // go to the network. A cached /api answer showed old data (e.g. a clocked-out
+  // work-hours entry still "running") and is not tied to the signed-in user.
+  if (request.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) {
     return;
   }
   

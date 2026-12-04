@@ -63,7 +63,10 @@ export default function TimePage() {
       if (body.action === 'stop' || body.action === 'manual') setDesc('');
       setManual(null);
       await load();
-    } catch (e) { setError(e.message); } finally { setBusy(false); }
+    } catch (e) {
+      setError(e.message);
+      await load();          // show the real state (e.g. clocked out on another device)
+    } finally { setBusy(false); }
   }
   async function saveEdit() {
     setBusy(true); setError('');

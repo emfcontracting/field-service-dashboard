@@ -19,6 +19,7 @@ import { irsRateOn, irsRatesForYear } from '@/lib/irsMileage';
 import * as XLSX from 'xlsx';
 import { DEFAULT_TAX_CATEGORIES, TAX_CATEGORY_GROUPS, scheduleCLine, NOT_SCHEDULE_C } from '@/lib/taxRecordCategories';
 import { requireContractorOrStaff, ownsUser, denyNotOwner, serviceClient } from '@/lib/serverAuth';
+import { isMileage, recordMiles } from '@/lib/mileageRecord';
 
 // Service role: these tables are RLS-locked (staff_all only); the route
 // itself checks who may see which row.
@@ -49,7 +50,8 @@ function getCategoryColor(name, customCategories) {
 // Build the personal expenses sheet (mirror of TaxRecord_Template.xlsx)
 function buildPersonalSheet(records, customCategories, year) {
   const categoryColumns = buildCategoryColumns(customCategories);
-  const headers = ['INV #', ...categoryColumns];
+  // Mileage in MILES — what the tax return asks for — not dollars
+  const headers = ['INV #', ...categoryColumns.map((c) => (isMileage(c) ? 'Mileage (miles)' : c))];
 
   // Group records by invoice_ref (or by record_id for ones without ref)
   const groupedByRef = new Map();
@@ -59,7 +61,7 @@ function buildPersonalSheet(records, customCategories, year) {
       groupedByRef.set(key, { invoice_ref: rec.invoice_ref || '', entries: {} });
     }
     const group = groupedByRef.get(key);
-    group.entries[rec.category_name] = (group.entries[rec.category_name] || 0) + parseFloat(rec.amount);
+    group.entries[rec.category_name] = (group.entries[rec.category_name] || 0) + (isMileage(rec) ? recordMiles(rec) : parseFloat(rec.amount));
   }
 
   // Build data rows
@@ -77,7 +79,7 @@ function buildPersonalSheet(records, customCategories, year) {
   for (const cat of categoryColumns) {
     const sum = records
       .filter(r => r.category_name === cat)
-      .reduce((s, r) => s + parseFloat(r.amount), 0);
+      .reduce((s, r) => s + (isMileage(r) ? recordMiles(r) : parseFloat(r.amount)), 0);
     totals.push(sum > 0 ? sum : '');
   }
 
@@ -93,7 +95,7 @@ function buildPersonalSheet(records, customCategories, year) {
   // Style the header row with category colors
   for (let i = 0; i < headers.length; i++) {
     const cellRef = XLSX.utils.encode_cell({ r: 0, c: i });
-    const color = i === 0 ? '#9CA3AF' : getCategoryColor(headers[i], customCategories);
+    const color = i === 0 ? '#9CA3AF' : getCategoryColor(categoryColumns[i - 1], customCategories);
     if (!ws[cellRef]) ws[cellRef] = { v: headers[i], t: 's' };
     ws[cellRef].s = {
       fill: { fgColor: { rgb: hexToARGB(color).slice(2) } },
@@ -117,7 +119,7 @@ function buildPersonalSheet(records, customCategories, year) {
       ws[cellRef].s = {
         font: isTotalRow ? { bold: true } : {},
         alignment: { horizontal: c === 0 ? 'left' : 'right' },
-        numFmt: c > 0 ? '"$"#,##0.00' : undefined,
+        numFmt: c > 0 ? (isMileage(categoryColumns[c - 1]) ? '#,##0.0" mi"' : '"$"#,##0.00') : undefined,
         border: {
           top:    { style: 'thin', color: { rgb: 'CCCCCC' } },
           bottom: { style: 'thin', color: { rgb: 'CCCCCC' } },
@@ -141,7 +143,9 @@ function buildPersonalSheet(records, customCategories, year) {
 // suggestion for the tax preparer; personal categories listed separately.
 function buildScheduleCSheet(records, year) {
   const byLine = {};
+  let miles = 0, milesValue = 0;
   for (const r of records || []) {
+    if (isMileage(r)) { miles += recordMiles(r); milesValue += parseFloat(r.amount) || 0; continue; }
     const line = scheduleCLine(r.category_name);
     byLine[line] ||= { total: 0, cats: {} };
     const amt = parseFloat(r.amount) || 0;
@@ -162,6 +166,11 @@ function buildScheduleCSheet(records, year) {
     if (line !== NOT_SCHEDULE_C) business += byLine[line].total;
   }
   aoa.push([], ['Business expenses (all lines except personal)', '', business.toFixed(2)]);
+  if (miles > 0) {
+    aoa.push([],
+      ['Line 9 — Car and truck: STANDARD MILEAGE', `${miles.toFixed(1)} business miles (Part IV / Form 4562 — the return asks for the miles; see sheet Mileage)`, ''],
+      ['   value at the IRS rate (for orientation, not added above)', '', milesValue.toFixed(2)]);
+  }
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [{ wch: 52 }, { wch: 60 }, { wch: 14 }];
   return ws;

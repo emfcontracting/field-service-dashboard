@@ -11,6 +11,7 @@ import {
   groupCategories,
 } from '@/lib/taxRecordCategories';
 import { contractorFetch } from '@/lib/contractorClient';
+import { isMileage, dollarTotal, milesTotal, recordMiles, fmtMiles } from '@/lib/mileageRecord';
 import { contractorApi } from '@/lib/contractorClient';
 
 // Wrapper required by Next.js 15: useSearchParams() needs a Suspense boundary
@@ -129,7 +130,8 @@ function TaxRecordsPrintContent() {
   const totalsByCategory = useMemo(() => {
     const map = {};
     for (const rec of records) {
-      map[rec.category_name] = (map[rec.category_name] || 0) + parseFloat(rec.amount);
+      // Mileage in miles (what the tax return asks for), not dollars
+      map[rec.category_name] = (map[rec.category_name] || 0) + (isMileage(rec) ? recordMiles(rec) : parseFloat(rec.amount));
     }
     return map;
   }, [records]);
@@ -139,12 +141,14 @@ function TaxRecordsPrintContent() {
     for (const rec of records) {
       const cat = allCategories.find(c => c.name === rec.category_name);
       const group = cat ? cat.group : 'custom';
+      if (isMileage(rec)) continue;
       map[group] = (map[group] || 0) + parseFloat(rec.amount);
     }
     return map;
   }, [records, allCategories]);
 
-  const personalTotal = records.reduce((s, r) => s + parseFloat(r.amount), 0);
+  const personalTotal = dollarTotal(records);
+  const totalMiles = milesTotal(records);
   const incomeTotal = emfIncome?.summary
     ? Object.values(emfIncome.summary).filter((_, i) => i % 2 === 1).reduce((a, b) => a + b, 0)
     : 0;
@@ -199,9 +203,10 @@ function TaxRecordsPrintContent() {
             <div>
               <div className="text-xs text-gray-600">Personal Expenses</div>
               <div className="text-xl font-bold text-red-700">${personalTotal.toFixed(2)}</div>
+              {totalMiles > 0 && <div className="text-xs text-gray-600">+ {fmtMiles(totalMiles)} business miles</div>}
             </div>
             <div>
-              <div className="text-xs text-gray-600">Net (rough)</div>
+              <div className="text-xs text-gray-600">Net (rough, before mileage)</div>
               <div className="text-xl font-bold">${(incomeTotal - personalTotal).toFixed(2)}</div>
             </div>
           </div>
@@ -299,7 +304,7 @@ function TaxRecordsPrintContent() {
                     {cats.filter(c => (totalsByCategory[c.name] || 0) > 0).map(cat => (
                       <tr key={cat.category_id}>
                         <td className="px-2 py-1 pl-6">{cat.name}</td>
-                        <td className="px-2 py-1 text-right">${(totalsByCategory[cat.name] || 0).toFixed(2)}</td>
+                        <td className="px-2 py-1 text-right">{isMileage(cat.name) ? fmtMiles(totalsByCategory[cat.name]) : `$${(totalsByCategory[cat.name] || 0).toFixed(2)}`}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -312,6 +317,12 @@ function TaxRecordsPrintContent() {
             <div className="bg-red-50 border-t-2 border-red-700 px-2 py-1 font-bold flex justify-between mt-2">
               <span>Total Personal Expenses</span>
               <span>${personalTotal.toFixed(2)}</span>
+            </div>
+          )}
+          {totalMiles > 0 && (
+            <div className="px-2 py-1 font-bold flex justify-between border-t border-gray-300">
+              <span>Business miles (Mileage — not in the dollar total; Schedule C asks for the miles)</span>
+              <span>{fmtMiles(totalMiles)}</span>
             </div>
           )}
         </section>
@@ -340,7 +351,7 @@ function TaxRecordsPrintContent() {
                     <td className="px-2 py-1">{rec.entry_date}</td>
                     <td className="px-2 py-1">{rec.invoice_ref || ''}</td>
                     <td className="px-2 py-1">{rec.category_name}</td>
-                    <td className="px-2 py-1 text-right">${parseFloat(rec.amount).toFixed(2)}</td>
+                    <td className="px-2 py-1 text-right">{isMileage(rec) ? fmtMiles(recordMiles(rec)) : `$${parseFloat(rec.amount).toFixed(2)}`}</td>
                     <td className="px-2 py-1">{rec.notes || ''}</td>
                   </tr>
                 ))}
@@ -348,7 +359,7 @@ function TaxRecordsPrintContent() {
               <tfoot>
                 <tr className="bg-gray-200 font-bold border-t-2 border-gray-700">
                   <td colSpan="3" className="px-2 py-1 text-right">Total:</td>
-                  <td className="px-2 py-1 text-right">${personalTotal.toFixed(2)}</td>
+                  <td className="px-2 py-1 text-right">${personalTotal.toFixed(2)}{totalMiles > 0 ? ` + ${fmtMiles(totalMiles)}` : ''}</td>
                   <td className="px-2 py-1"></td>
                 </tr>
               </tfoot>

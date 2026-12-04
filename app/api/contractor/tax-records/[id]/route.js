@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server';
 import { requireContractorOrStaff, ownsUser, denyNotOwner, serviceClient } from '@/lib/serverAuth';
 import { expenseExtras, resolveWoNumber } from '@/lib/expenseFields';
+import { isMileage, mileageFields } from '@/lib/mileageRecord';
 
 // Service role: these tables are RLS-locked (staff_all only); the route
 // itself checks who may see which row.
@@ -18,7 +19,7 @@ export async function PATCH(request, { params }) {
   try {
     const { id } = await params;
     const body = await request.json();
-    const { data: existing } = await supabase.from('contractor_tax_records').select('user_id, billed_invoice_id, amount, bill_to_emf, source').eq('record_id', id).maybeSingle();
+    const { data: existing } = await supabase.from('contractor_tax_records').select('user_id, billed_invoice_id, amount, miles, bill_to_emf, source, category_name, entry_date').eq('record_id', id).maybeSingle();
     if (!existing) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
     if (!ownsUser(auth, existing.user_id)) return denyNotOwner().response;
 
@@ -28,6 +29,17 @@ export async function PATCH(request, { params }) {
     if (body.category_name !== undefined) update.category_name = body.category_name;
     if (body.amount        !== undefined) update.amount        = parseFloat(body.amount);
     if (body.notes         !== undefined) update.notes         = body.notes || null;
+    // Mileage is kept in miles; the amount follows (miles × IRS rate of the date).
+    const finalCat = update.category_name ?? existing.category_name;
+    if (isMileage(finalCat)) {
+      const miles = body.miles !== undefined ? parseFloat(body.miles) : parseFloat(existing.miles);
+      if (body.miles !== undefined || update.category_name !== undefined || update.entry_date !== undefined) {
+        if (!(miles > 0)) return NextResponse.json({ error: 'Enter the miles driven' }, { status: 400 });
+        Object.assign(update, mileageFields(miles, update.entry_date ?? existing.entry_date));
+      }
+    } else if (existing.miles != null) {
+      update.miles = null;
+    }
     const extras = expenseExtras(body, existing.user_id);
     if (extras.__badReceipt) return NextResponse.json({ error: 'Invalid receipt reference' }, { status: 400 });
     Object.assign(update, extras);

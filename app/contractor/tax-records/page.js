@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useLang } from '@/app/contractor/components/LangProvider';
+import { isMileage, dollarTotal, milesTotal, recordMiles, fmtMiles, mileageFields } from '@/lib/mileageRecord';
 import { contractorApi } from '@/lib/contractorClient';
 import { downscaleImage } from '@/lib/imageDownscale';
 import { readContractorSession } from '@/lib/contractorSession';
@@ -103,10 +104,12 @@ export default function TaxRecordsPage() {
   const totalsByCategory = useMemo(() => {
     const map = {};
     for (const rec of records) {
+      if (isMileage(rec)) continue;          // Mileage is counted in miles, not dollars
       map[rec.category_name] = (map[rec.category_name] || 0) + parseFloat(rec.amount);
     }
     return map;
   }, [records]);
+  const totalMiles = useMemo(() => milesTotal(records), [records]);
 
   // Totals by group
   const totalsByGroup = useMemo(() => {
@@ -114,13 +117,14 @@ export default function TaxRecordsPage() {
     for (const rec of records) {
       const cat = allCategories.find(c => c.name === rec.category_name);
       const group = cat ? cat.group : 'custom';
+      if (isMileage(rec)) continue;
       map[group] = (map[group] || 0) + parseFloat(rec.amount);
     }
     return map;
   }, [records, allCategories]);
 
   const grandTotal = useMemo(
-    () => records.reduce((s, r) => s + parseFloat(r.amount), 0),
+    () => dollarTotal(records),
     [records]
   );
 
@@ -244,6 +248,7 @@ export default function TaxRecordsPage() {
           >
             <div className="text-xs text-gray-400">{t('📦 All')}</div>
             <div className="text-lg font-bold">${grandTotal.toFixed(2)}</div>
+            {totalMiles > 0 && <div className="text-xs text-gray-300">+ {fmtMiles(totalMiles)}</div>}
           </div>
           {TAX_CATEGORY_GROUPS.map(grp => (
             <div
@@ -259,6 +264,9 @@ export default function TaxRecordsPage() {
                 <span>{grp.label}</span>
               </div>
               <div className="text-lg font-bold">${(totalsByGroup[grp.key] || 0).toFixed(2)}</div>
+              {grp.key === allCategories.find(c => c.name === 'Mileage')?.group && totalMiles > 0 && (
+                <div className="text-xs text-gray-300">+ {fmtMiles(totalMiles)}</div>
+              )}
             </div>
           ))}
         </div>
@@ -279,7 +287,7 @@ export default function TaxRecordsPage() {
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
                   {cats.map(cat => {
-                    const total = totalsByCategory[cat.name] || 0;
+                    const total = isMileage(cat.name) ? totalMiles : (totalsByCategory[cat.name] || 0);
                     return (
                       <div
                         key={cat.category_id}
@@ -288,7 +296,7 @@ export default function TaxRecordsPage() {
                       >
                         <div className="text-xs text-gray-400 truncate">{cat.name}</div>
                         <div className={`font-bold ${total > 0 ? 'text-white' : 'text-gray-600'}`}>
-                          ${total.toFixed(2)}
+                          {isMileage(cat.name) ? fmtMiles(total) : `$${total.toFixed(2)}`}
                         </div>
                       </div>
                     );
@@ -366,8 +374,15 @@ export default function TaxRecordsPage() {
                             {rec.category_name}
                           </span>
                         </td>
-                        <td className="px-4 py-2 text-right font-bold">
-                          ${parseFloat(rec.amount).toFixed(2)}
+                        <td className="px-4 py-2 text-right font-bold whitespace-nowrap">
+                          {isMileage(rec) ? (
+                            <>
+                              {fmtMiles(recordMiles(rec))}
+                              <div className="text-[11px] font-normal text-gray-500" title={t('Value at the IRS business rate — for the estimate only; the tax return asks for the miles')}>
+                                ≈ ${parseFloat(rec.amount).toFixed(2)} {t('at IRS rate')}
+                              </div>
+                            </>
+                          ) : `$${parseFloat(rec.amount).toFixed(2)}`}
                         </td>
                         <td className="px-4 py-2 text-gray-400 max-w-xs truncate">
                           {rec.notes || ''}
@@ -396,7 +411,8 @@ export default function TaxRecordsPage() {
                   <tr>
                     <td colSpan="3" className="px-4 py-2 text-right">{t('Total:')}</td>
                     <td className="px-4 py-2 text-right">
-                      ${filteredRecords.reduce((s, r) => s + parseFloat(r.amount), 0).toFixed(2)}
+                      ${dollarTotal(filteredRecords).toFixed(2)}
+                      {milesTotal(filteredRecords) > 0 && <div className="text-xs font-normal text-gray-300">+ {fmtMiles(milesTotal(filteredRecords))}</div>}
                     </td>
                     <td colSpan="2"></td>
                   </tr>
@@ -443,6 +459,8 @@ function RecordModal({ user, year, categories, groupedCategories, record, onClos
   const [invoiceRef, setInvoiceRef]   = useState(record?.invoice_ref || '');
   const [categoryName, setCategoryName] = useState(record?.category_name || categories[0]?.name || '');
   const [amount, setAmount]           = useState(record?.amount?.toString() || '');
+  const [miles, setMiles]             = useState(record && isMileage(record) ? String(recordMiles(record)) : '');
+  const mileage = isMileage(categoryName);
   const [notes, setNotes]             = useState(record?.notes || '');
   const [receiptUrl, setReceiptUrl]   = useState(record?.receipt_url || '');   // storage path (older: full URL)
   const [vendor, setVendor]           = useState(record?.vendor || '');
@@ -457,8 +475,8 @@ function RecordModal({ user, year, categories, groupedCategories, record, onClos
 
   async function handleSave() {
     setError('');
-    if (!categoryName || !amount || parseFloat(amount) <= 0) {
-      setError(t('Category and a positive amount are required'));
+    if (mileage ? !(parseFloat(miles) > 0) : (!categoryName || !amount || parseFloat(amount) <= 0)) {
+      setError(mileage ? t('Enter the miles driven') : t('Category and a positive amount are required'));
       return;
     }
     setSaving(true);
@@ -470,7 +488,8 @@ function RecordModal({ user, year, categories, groupedCategories, record, onClos
         entry_date: entryDate,
         invoice_ref: invoiceRef || null,
         category_name: categoryName,
-        amount: parseFloat(amount),
+        amount: mileage ? mileageFields(miles, entryDate).amount : parseFloat(amount),
+        ...(mileage ? { miles: parseFloat(miles) } : {}),
         notes: notes || null,
         receipt_url: receiptUrl || null,
         vendor: vendor || null,
@@ -606,17 +625,34 @@ function RecordModal({ user, year, categories, groupedCategories, record, onClos
             </select>
           </div>
 
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">{t('Amount ($)')}</label>
-            <input
-              type="number"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0.00"
-              className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-lg font-bold"
-            />
-          </div>
+          {mileage ? (
+            <div>
+              <label className="block text-sm text-gray-400 mb-1">{t('Miles driven')}</label>
+              <input
+                type="number"
+                step="0.1"
+                value={miles}
+                onChange={(e) => setMiles(e.target.value)}
+                placeholder="0.0"
+                className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-lg font-bold"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                {t('The tax return asks for the miles. Value at the IRS rate: ≈ {amount} (estimate only).', { amount: '$' + mileageFields(miles, entryDate).amount.toFixed(2) })}
+              </p>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-sm text-gray-400 mb-1">{t('Amount ($)')}</label>
+              <input
+                type="number"
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="0.00"
+                className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-lg font-bold"
+              />
+            </div>
+          )}
 
           <div className="bg-gray-900/60 rounded-lg p-3 space-y-2">
             <label className="flex items-start gap-2 cursor-pointer">

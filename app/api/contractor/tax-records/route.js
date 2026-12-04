@@ -14,6 +14,7 @@ import { NextResponse } from 'next/server';
 import { requireContractorOrStaff, ownsUser, denyNotOwner, serviceClient } from '@/lib/serverAuth';
 import { expenseExtras, resolveWoNumber, withWoNumber } from '@/lib/expenseFields';
 import { syncTaxRecords } from '@/lib/taxRecordSync';
+import { isMileage, mileageFields } from '@/lib/mileageRecord';
 
 // Service role: these tables are RLS-locked (staff_all only); the route
 // itself checks who may see which row.
@@ -114,8 +115,15 @@ export async function POST(request) {
       return NextResponse.json({ records: data, count: data.length });
     }
 
-    // Single record
-    const { category_name, amount } = body;
+    // Single record. Mileage is entered in miles (body.miles); the amount is
+    // then miles × IRS rate of the date (lib/mileageRecord).
+    const { category_name } = body;
+    let { amount } = body;
+    let miles = null;
+    if (isMileage(category_name)) {
+      if (!(parseFloat(body.miles) > 0)) return NextResponse.json({ error: 'Enter the miles driven' }, { status: 400 });
+      ({ miles, amount } = mileageFields(body.miles, entry_date));
+    }
     if (!category_name || amount == null) {
       return NextResponse.json(
         { error: 'category_name and amount are required' },
@@ -132,6 +140,7 @@ export async function POST(request) {
         invoice_ref: body.invoice_ref || null,
         category_name,
         amount: parseFloat(amount),
+        miles,
         notes: body.notes || null,
         receipt_url: null,
         ...extras,

@@ -50,7 +50,7 @@ async function run(request) {
     if (!user) continue;
     const [inv, rec, trips, logs, pay] = await Promise.all([
       supabase.from('subcontractor_invoices').select('*').eq('user_id', user.user_id),
-      supabase.from('contractor_tax_records').select('amount, category_name').eq('user_id', user.user_id).eq('tax_year', y).eq('dismissed', false),
+      supabase.from('contractor_tax_records').select('amount, miles, entry_date, category_name').eq('user_id', user.user_id).eq('tax_year', y).eq('dismissed', false),
       supabase.from('contractor_trips').select('trip_date, miles').eq('user_id', user.user_id).gte('trip_date', `${y}-01-01`).lte('trip_date', `${y}-12-31`),
       supabase.from('daily_hours_log').select('work_date, miles').eq('user_id', user.user_id).gte('work_date', `${y}-01-01`).lte('work_date', `${y}-12-31`).gt('miles', 0),
       supabase.from('contractor_invoice_payments').select('invoice_id, amount, paid_on').eq('user_id', user.user_id),

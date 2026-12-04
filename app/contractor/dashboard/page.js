@@ -10,6 +10,7 @@ import { readContractorSession, clearContractorSession, saveContractorSession } 
 import { fmtDate, fmtDateTime, fmtDateShort, fmtTime, parseDate, dateKeyET } from '@/lib/dates';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { LangSwitch } from '@/app/contractor/components/LangProvider';
 import { getTodayEST, getDateRangeEST, formatDateEST } from '../../mobile/utils/dateUtils';
 import { setAppToken } from '@/lib/apiClient';
 import { contractorApi } from '@/lib/contractorClient';
@@ -29,6 +30,7 @@ export default function ContractorDashboard() {
   const [recentInvoices, setRecentInvoices] = useState([]);
   const [week, setWeek] = useState(null);          // { start, end, entries, uninvoiced, amount, partly }
   const [todos, setTodos] = useState([]);
+  const [money, setMoney] = useState({ year: '', months: Array(12).fill(0), paidYear: 0, open: 0, overdue: 0, openCount: 0 });
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
 
@@ -105,6 +107,30 @@ export default function ContractorDashboard() {
       const paidThisMonth = (invoices || [])
         .filter(i => i.status === 'paid' && i.paid_at && dateKeyET(parseDate(i.paid_at)).slice(0, 7) === thisMonth)
         .reduce((sum, i) => sum + parseFloat(i.grand_total || 0), 0);
+
+      // Paid per month this year (part payments by their day; paid invoices
+      // without payment rows by paid_at) + open / overdue balance.
+      const year = dateKeyET().slice(0, 4);
+      const months = Array(12).fill(0);
+      let openBal = 0, overdueBal = 0, openCount = 0;
+      for (const inv of invoices || []) {
+        const pays = inv.payments || [];
+        if (pays.length) {
+          for (const p of pays) if (String(p.paid_on).startsWith(year)) months[Number(p.paid_on.slice(5, 7)) - 1] += Number(p.amount) || 0;
+        } else if (inv.status === 'paid' && inv.paid_at) {
+          const k = dateKeyET(parseDate(inv.paid_at));
+          if (k.startsWith(year)) months[Number(k.slice(5, 7)) - 1] += parseFloat(inv.grand_total || 0);
+        }
+        if (inv.status === 'sent') {
+          const rest = (parseFloat(inv.grand_total) || 0) - (parseFloat(inv.amount_paid) || 0);
+          if (rest > 0.005) {
+            openBal += rest; openCount++;
+            const d = inv.sent_at ? daysBetweenET(parseDate(inv.sent_at)) : 0;
+            if (d >= 30) overdueBal += rest;
+          }
+        }
+      }
+      setMoney({ year, months, paidYear: months.reduce((a, b) => a + b, 0), open: openBal, overdue: overdueBal, openCount });
 
       const recurringAmount = (profile?.recurring_lines || []).reduce((s, l) => s + (parseFloat(l.quantity) || 0) * (parseFloat(l.rate) || 0), 0);
       setWeek({ ...w, entries: hoursData.length, uninvoiced: open.length, amount: openAmount + recurringAmount, recurring: (profile?.recurring_lines || []).length, partly: alreadyInvoiced.length > 0 });
@@ -197,10 +223,15 @@ export default function ContractorDashboard() {
     router.push('/contractor');
   }
 
+  const usd = (v) => '$' + (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const usd0 = (v) => '$' + Math.round(Number(v) || 0).toLocaleString('en-US');
+  const toneColor = { red: '#B42318', yellow: '#8A5A00', gray: '#3A4943' };
+  const card = { background: '#FFFFFF', border: '1px solid #E3EAE6', borderRadius: 20, boxShadow: '0 1px 2px rgba(19,32,27,0.04)' };
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
-        <div className="text-white">{t('Loading...')}</div>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: '#F6F8F7' }}>
+        <div style={{ color: '#56655E', fontWeight: 600 }}>{t('Loading...')}</div>
       </div>
     );
   }
@@ -209,204 +240,215 @@ export default function ContractorDashboard() {
     return null;
   }
 
+  const maxMonth = Math.max(...money.months, 1);
+  const thisMonthIdx = Number(dateKeyET().slice(5, 7)) - 1;
+  const businessName = user.profile?.business_name || `${user.first_name || ''} ${user.last_name || ''}`.trim();
+  const hasWeek = week && week.uninvoiced > 0;
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      {/* Header */}
-      <header className="bg-gray-800 border-b border-gray-700 px-4 py-4">
-        <div className="max-w-4xl mx-auto flex justify-between items-center">
-          <div>
-            <h1 className="text-xl font-bold">{t('🧾 Contractor Portal')}</h1>
-            <p className="text-sm text-gray-400">{user.first_name} {user.last_name}</p>
+    <div className="min-h-screen" style={{ background: '#F6F8F7' }}>
+      {/* Hero */}
+      <div style={{ background: '#0E3B2E', color: '#FFFFFF' }} className="px-5 pt-6 pb-9">
+        <div className="max-w-4xl mx-auto">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p style={{ fontSize: 13, color: '#A9D8C2', fontWeight: 600 }}>{user.first_name} {user.last_name}</p>
+              <h1 className="truncate" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.01em' }}>{businessName}</h1>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <LangSwitch />
+              <Link href="/contractor/settings" aria-label={t('Profile')}
+                className="hidden md:inline-flex items-center px-3 py-1.5 text-sm"
+                style={{ background: 'rgba(255,255,255,.14)', borderRadius: 999, color: '#FFFFFF', fontWeight: 700 }}>
+                {t('Profile')}
+              </Link>
+              <button onClick={handleLogout} className="px-3 py-1.5 text-sm"
+                style={{ background: 'rgba(255,255,255,.14)', borderRadius: 999, color: '#FFFFFF', fontWeight: 700 }}>
+                {t('Logout')}
+              </button>
+            </div>
           </div>
-          <div className="flex gap-2">
-            <Link
-              href="/contractor/settings"
-              className="px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm"
-            >
-              {t('⚙️ Settings')}
-            </Link>
-            <button
-              onClick={handleLogout}
-              className="px-3 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-sm"
-            >
-              {t('Logout')}
-            </button>
+
+          <p className="mt-6" style={{ fontSize: 13, color: '#A9D8C2', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            {t('Paid in {year}', { year: money.year })}
+          </p>
+          <p style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{usd(money.paidYear)}</p>
+          <p style={{ fontSize: 13, color: '#A9D8C2', marginTop: 2 }}>
+            {t('This month: {amount}', { amount: usd(money.months[thisMonthIdx]) })}
+          </p>
+
+          {/* Monthly bars */}
+          <div className="mt-5 flex items-end gap-1.5" style={{ height: 64 }} aria-hidden="true">
+            {money.months.map((v, i) => (
+              <div key={i} className="flex-1" style={{
+                height: `${Math.max(6, Math.round((v / maxMonth) * 100))}%`,
+                background: i === thisMonthIdx || v > 0 ? '#7CF2B4' : 'rgba(255,255,255,.18)',
+                opacity: i > thisMonthIdx ? 0.35 : 1,
+                borderRadius: 6,
+              }} title={usd(v)} />
+            ))}
+          </div>
+          <div className="flex justify-between mt-1.5" style={{ fontSize: 11, color: '#A9D8C2', fontWeight: 600 }}>
+            <span>{t('Jan')}</span><span>{t('Jun')}</span><span>{t('Dec')}</span>
           </div>
         </div>
-      </header>
+      </div>
 
-      <div className="max-w-4xl mx-auto p-4 space-y-6">
-        {/* To do */}
-        <div className="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden">
-          <div className="p-4 border-b border-gray-700">
-            <h2 className="font-bold">{t('✅ To do')}</h2>
+      {/* Sheet */}
+      <div style={{ background: '#F6F8F7', borderRadius: '28px 28px 0 0', marginTop: -20, minHeight: '60vh' }} className="px-4 pt-5 pb-8">
+        <div className="max-w-4xl mx-auto space-y-4">
+          {/* Two main buttons */}
+          <div className="grid grid-cols-2 gap-3">
+            <Link href="/contractor/invoices/new" className="flex items-center justify-center gap-2"
+              style={{ height: 54, borderRadius: 16, background: '#13201B', color: '#FFFFFF', fontWeight: 800, fontSize: 16 }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              {t('Invoice')}
+            </Link>
+            <Link href="/contractor/time" className="flex items-center justify-center gap-2"
+              style={{ height: 54, borderRadius: 16, background: '#FFFFFF', border: '1px solid #DCE5E0', color: '#13201B', fontWeight: 800, fontSize: 16 }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+              {t('Work hours')}
+            </Link>
           </div>
-          <div className="divide-y divide-gray-700">
-            {week && week.uninvoiced > 0 && (
-              <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
-                <div>
-                  <p className="font-medium">
-                    {t('Week {start} – {end} is ready to invoice', { start: fmtDateShort(week.start), end: fmtDateShort(week.end) })}
-                  </p>
-                  <p className="text-sm text-gray-400">
-                    {t(week.uninvoiced === 1 ? '{n} entry' : '{n} entries', { n: week.uninvoiced })}
-                    {week.recurring ? t(week.recurring === 1 ? ' + {n} weekly item' : ' + {n} weekly items', { n: week.recurring }) : ''}
-                    {' · '}{t('about {amount}', { amount: '$' + week.amount.toFixed(2) })}
-                    {week.partly && t(' · some entries of this week are already on another invoice')}
-                  </p>
-                  {createError && <p className="text-sm text-red-400 mt-1">{createError}</p>}
-                </div>
-                {week.partly ? (
-                  <Link href="/contractor/invoices/new" className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-bold text-center">
-                    {t('Review & create')}
-                  </Link>
-                ) : (
-                  <button onClick={createWeekInvoice} disabled={creating}
-                    className="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-bold disabled:opacity-50">
-                    {creating ? t('Creating…') : t('Create invoice')}
-                  </button>
-                )}
+
+          {/* Open balance */}
+          <Link href="/contractor/invoices" className="block p-5" style={card}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p style={{ fontSize: 13, color: '#56655E', fontWeight: 700 }}>{t('Open balance')}</p>
+                <p style={{ fontSize: 28, fontWeight: 800, color: '#13201B', letterSpacing: '-0.01em' }}>{usd(money.open)}</p>
+                <p style={{ fontSize: 13, color: '#6B7A73' }}>
+                  {t(money.openCount === 1 ? '{n} invoice waiting for payment' : '{n} invoices waiting for payment', { n: money.openCount })}
+                </p>
               </div>
-            )}
-            {todos.map(todo => (
-              <Link key={todo.key} href={todo.href} className="p-4 flex items-center justify-between gap-3 hover:bg-gray-700/50">
-                <span className={`text-sm ${todo.tone === 'red' ? 'text-red-300' : todo.tone === 'yellow' ? 'text-yellow-200' : 'text-gray-300'}`}>{todo.text}</span>
-                <span className="text-sm text-blue-400 whitespace-nowrap">{todo.action} →</span>
+              {money.overdue > 0 && (
+                <span style={{ background: '#FFEED8', color: '#8A4B08', borderRadius: 999, padding: '4px 10px', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap' }}>
+                  {t('{amount} overdue', { amount: usd0(money.overdue) })}
+                </span>
+              )}
+            </div>
+          </Link>
+
+          {/* To do */}
+          <div style={card} className="overflow-hidden">
+            <div className="px-5 pt-4 pb-2 flex items-center justify-between">
+              <h2 style={{ fontSize: 16, fontWeight: 800, color: '#13201B' }}>{t('To do')}</h2>
+              {(todos.length + (hasWeek ? 1 : 0)) > 0 && (
+                <span style={{ background: '#E6F4EC', color: '#0E7A4F', borderRadius: 999, padding: '2px 9px', fontSize: 12, fontWeight: 800 }}>
+                  {todos.length + (hasWeek ? 1 : 0)}
+                </span>
+              )}
+            </div>
+            <div>
+              {hasWeek && (
+                <div className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between" style={{ borderTop: '1px solid #EEF2F0' }}>
+                  <div>
+                    <p style={{ fontWeight: 700, color: '#13201B', fontSize: 14 }}>
+                      {t('Week {start} – {end} is ready to invoice', { start: fmtDateShort(week.start), end: fmtDateShort(week.end) })}
+                    </p>
+                    <p style={{ fontSize: 13, color: '#6B7A73' }}>
+                      {t(week.uninvoiced === 1 ? '{n} entry' : '{n} entries', { n: week.uninvoiced })}
+                      {week.recurring ? t(week.recurring === 1 ? ' + {n} weekly item' : ' + {n} weekly items', { n: week.recurring }) : ''}
+                      {' · '}{t('about {amount}', { amount: '$' + week.amount.toFixed(2) })}
+                      {week.partly && t(' · some entries of this week are already on another invoice')}
+                    </p>
+                    {createError && <p style={{ fontSize: 13, color: '#B42318', marginTop: 4 }}>{createError}</p>}
+                  </div>
+                  {week.partly ? (
+                    <Link href="/contractor/invoices/new" className="px-4 py-2 text-sm text-center"
+                      style={{ background: '#0E7A4F', color: '#FFFFFF', borderRadius: 12, fontWeight: 800 }}>
+                      {t('Review & create')}
+                    </Link>
+                  ) : (
+                    <button onClick={createWeekInvoice} disabled={creating} className="px-4 py-2 text-sm disabled:opacity-50"
+                      style={{ background: '#0E7A4F', color: '#FFFFFF', borderRadius: 12, fontWeight: 800 }}>
+                      {creating ? t('Creating…') : t('Create invoice')}
+                    </button>
+                  )}
+                </div>
+              )}
+              {todos.map(todo => (
+                <Link key={todo.key} href={todo.href} className="px-5 py-3.5 flex items-center justify-between gap-3"
+                  style={{ borderTop: '1px solid #EEF2F0' }}>
+                  <span className="flex items-start gap-2.5" style={{ fontSize: 14, color: toneColor[todo.tone] || '#3A4943', fontWeight: 600 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 999, marginTop: 6, flexShrink: 0, background: todo.tone === 'red' ? '#B42318' : todo.tone === 'yellow' ? '#E0A100' : '#B8C4BE' }} />
+                    <span>{todo.text}</span>
+                  </span>
+                  <span style={{ fontSize: 14, color: '#0E7A4F', fontWeight: 800, whiteSpace: 'nowrap' }}>{todo.action} →</span>
+                </Link>
+              ))}
+              {!hasWeek && todos.length === 0 && (
+                <p className="px-5 py-4" style={{ fontSize: 14, color: '#6B7A73', borderTop: '1px solid #EEF2F0' }}>{t('All caught up — nothing to do right now.')}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Quick links */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[
+              { href: '/contractor/tax-records?add=1', label: t('Add receipt'), sub: t('Photo of a receipt') },
+              { href: '/contractor/customers', label: t('Customers'), sub: t('Your own clients') },
+              { href: '/contractor/estimates', label: t('Estimates'), sub: t('Quotes for customers') },
+              { href: '/contractor/tax-report', label: t('Tax Report'), sub: t('Year-end income summary') },
+            ].map(q => (
+              <Link key={q.href} href={q.href} className="p-4" style={card}>
+                <p style={{ fontSize: 15, fontWeight: 800, color: '#13201B' }}>{q.label}</p>
+                <p style={{ fontSize: 12, color: '#6B7A73', marginTop: 2 }}>{q.sub}</p>
               </Link>
             ))}
-            {!(week && week.uninvoiced > 0) && todos.length === 0 && (
-              <p className="p-4 text-sm text-gray-400">{t('All caught up — nothing to do right now.')}</p>
-            )}
           </div>
-        </div>
 
-        {/* Timer for own customers */}
-        <Link href="/contractor/time"
-          className="flex items-center justify-center gap-2 bg-gray-800 border border-gray-700 hover:bg-gray-700 rounded-xl py-3 font-bold">
-          {t('🕒 Work hours for your customers')}
-        </Link>
-
-        {/* Quick receipt */}
-        <Link href="/contractor/tax-records?add=1"
-          className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 rounded-xl py-3 font-bold">
-          {t('📸 Add receipt')}
-        </Link>
-
-        {/* Quick Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-gray-800 rounded-xl p-4 border border-gray-700">
-            <p className="text-gray-400 text-sm">{t('Last Week')}{week ? ` (${fmtDateShort(week.start)}–${fmtDateShort(week.end)})` : ''}</p>
-            <p className="text-2xl font-bold">{stats.currentPeriodHours.toFixed(1)}h</p>
-            <p className="text-xs text-gray-500">{stats.currentPeriodMiles.toFixed(0)} miles</p>
-          </div>
-          <div className="bg-gray-800 rounded-xl p-4 border border-gray-700">
-            <p className="text-gray-400 text-sm">{t('Uninvoiced')}</p>
-            <p className="text-2xl font-bold text-green-400">${stats.currentPeriodAmount.toFixed(2)}</p>
-            <p className="text-xs text-gray-500">{t('Last week, not invoiced yet')}</p>
-          </div>
-          <div className="bg-gray-800 rounded-xl p-4 border border-gray-700">
-            <p className="text-gray-400 text-sm">{t('Waiting')}</p>
-            <p className="text-2xl font-bold text-yellow-400">{stats.pendingInvoices}</p>
-            <p className="text-xs text-gray-500">{t('Awaiting payment')}</p>
-          </div>
-          <div className="bg-gray-800 rounded-xl p-4 border border-gray-700">
-            <p className="text-gray-400 text-sm">{t('Paid This Month')}</p>
-            <p className="text-2xl font-bold text-blue-400">${stats.paidThisMonth.toFixed(2)}</p>
-          </div>
-        </div>
-
-        {/* Current Rates */}
-        <div className="bg-gray-800 rounded-xl p-4 border border-gray-700">
-          <h2 className="font-bold mb-3">{t('📊 Your Rates')}</h2>
-          <div className="grid grid-cols-3 gap-4 text-center">
-            <div>
-              <p className="text-2xl font-bold">${parseFloat(user.profile?.hourly_rate || 35).toFixed(2)}</p>
-              <p className="text-xs text-gray-400">{t('Hourly Rate')}</p>
+          {/* Last week + rates */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="p-4" style={card}>
+              <p style={{ fontSize: 12, color: '#6B7A73', fontWeight: 700 }}>{t('Last Week')}</p>
+              <p style={{ fontSize: 20, fontWeight: 800, color: '#13201B' }}>{stats.currentPeriodHours.toFixed(1)}h</p>
+              <p style={{ fontSize: 12, color: '#6B7A73' }}>{stats.currentPeriodMiles.toFixed(0)} mi</p>
             </div>
-            <div>
-              <p className="text-2xl font-bold">${parseFloat(user.profile?.ot_rate || 52.50).toFixed(2)}</p>
-              <p className="text-xs text-gray-400">{t('OT Rate')}</p>
+            <div className="p-4" style={card}>
+              <p style={{ fontSize: 12, color: '#6B7A73', fontWeight: 700 }}>{t('Uninvoiced')}</p>
+              <p style={{ fontSize: 20, fontWeight: 800, color: '#0E7A4F' }}>{usd0(stats.currentPeriodAmount)}</p>
+              <p style={{ fontSize: 12, color: '#6B7A73' }}>{t('Last week')}</p>
             </div>
-            <div>
-              <p className="text-2xl font-bold">${parseFloat(user.profile?.mileage_rate || 0.67).toFixed(2)}</p>
-              <p className="text-xs text-gray-400">{t('Per Mile')}</p>
-            </div>
+            <Link href="/contractor/settings" className="p-4" style={card}>
+              <p style={{ fontSize: 12, color: '#6B7A73', fontWeight: 700 }}>{t('Your Rates')}</p>
+              <p style={{ fontSize: 20, fontWeight: 800, color: '#13201B' }}>${parseFloat(user.profile?.hourly_rate || 35).toFixed(0)}/h</p>
+              <p style={{ fontSize: 12, color: '#6B7A73' }}>OT ${parseFloat(user.profile?.ot_rate || 52.50).toFixed(2)} · ${parseFloat(user.profile?.mileage_rate || 0.67).toFixed(2)}/mi</p>
+            </Link>
           </div>
-          <Link href="/contractor/settings" className="block text-center text-sm text-blue-400 hover:text-blue-300 mt-3">
-            {t('Change Rates →')}
-          </Link>
-        </div>
 
-        {/* Main Actions */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Link
-            href="/contractor/invoices/new"
-            className="bg-green-600 hover:bg-green-700 rounded-xl p-6 text-center transition"
-          >
-            <span className="text-4xl block mb-2">📝</span>
-            <span className="text-xl font-bold">{t('Create Invoice')}</span>
-            <p className="text-green-200 text-sm mt-1">{t('Pull hours & generate invoice')}</p>
-          </Link>
-          <Link
-            href="/contractor/invoices"
-            className="bg-blue-600 hover:bg-blue-700 rounded-xl p-6 text-center transition"
-          >
-            <span className="text-4xl block mb-2">📋</span>
-            <span className="text-xl font-bold">{t('View Invoices')}</span>
-            <p className="text-blue-200 text-sm mt-1">{t('History & status')}</p>
-          </Link>
-          <Link
-            href="/contractor/tax-report"
-            className="bg-purple-600 hover:bg-purple-700 rounded-xl p-6 text-center transition"
-          >
-            <span className="text-4xl block mb-2">📊</span>
-            <span className="text-xl font-bold">{t('Tax Report')}</span>
-            <p className="text-purple-200 text-sm mt-1">{t('Year-end income summary')}</p>
-          </Link>
-          <Link
-            href="/contractor/tax-records"
-            className="bg-yellow-600 hover:bg-yellow-700 rounded-xl p-6 text-center transition"
-          >
-            <span className="text-4xl block mb-2">💰</span>
-            <span className="text-xl font-bold">{t('Tax Records')}</span>
-            <p className="text-yellow-200 text-sm mt-1">{t('Track expenses & receipts')}</p>
-          </Link>
-        </div>
-
-        {/* Recent Invoices */}
-        <div className="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden">
-          <div className="p-4 border-b border-gray-700">
-            <h2 className="font-bold">{t('📄 Recent Invoices')}</h2>
-          </div>
-          {recentInvoices.length === 0 ? (
-            <div className="p-8 text-center text-gray-500">
-              <p>{t('No invoices yet')}</p>
-              <Link href="/contractor/invoices/new" className="text-blue-400 hover:text-blue-300 text-sm">
-                {t('Create your first invoice →')}
-              </Link>
+          {/* Recent invoices */}
+          <div style={card} className="overflow-hidden">
+            <div className="px-5 pt-4 pb-2 flex items-center justify-between">
+              <h2 style={{ fontSize: 16, fontWeight: 800, color: '#13201B' }}>{t('Recent Invoices')}</h2>
+              <Link href="/contractor/invoices" style={{ fontSize: 13, color: '#0E7A4F', fontWeight: 800 }}>{t('All →')}</Link>
             </div>
-          ) : (
-            <div className="divide-y divide-gray-700">
-              {recentInvoices.map(invoice => (
-                <Link
-                  key={invoice.invoice_id}
-                  href={`/contractor/invoices/${invoice.invoice_id}`}
-                  className="flex items-center justify-between p-4 hover:bg-gray-700/50 transition"
-                >
-                  <div>
-                    <p className="font-medium">{invoice.invoice_number}</p>
-                    <p className="text-sm text-gray-400">
-                      {fmtDate(invoice.period_start)} - {fmtDate(invoice.period_end)}
+            {recentInvoices.length === 0 ? (
+              <div className="p-8 text-center" style={{ borderTop: '1px solid #EEF2F0' }}>
+                <p style={{ color: '#6B7A73' }}>{t('No invoices yet')}</p>
+                <Link href="/contractor/invoices/new" style={{ color: '#0E7A4F', fontWeight: 800, fontSize: 14 }}>
+                  {t('Create your first invoice →')}
+                </Link>
+              </div>
+            ) : (
+              recentInvoices.map(invoice => (
+                <Link key={invoice.invoice_id} href={`/contractor/invoices/${invoice.invoice_id}`}
+                  className="flex items-center justify-between px-5 py-3.5" style={{ borderTop: '1px solid #EEF2F0' }}>
+                  <div className="min-w-0">
+                    <p style={{ fontWeight: 800, color: '#13201B', fontSize: 14 }}>{invoice.invoice_number}</p>
+                    <p className="truncate" style={{ fontSize: 13, color: '#6B7A73' }}>
+                      {invoice.client_type === 'other' && invoice.client_name ? invoice.client_name + ' · ' : ''}
+                      {fmtDateShort(invoice.period_start)} – {fmtDateShort(invoice.period_end)}
                     </p>
                   </div>
-                  <div className="text-right">
-                    <p className="font-bold">${parseFloat(invoice.grand_total || 0).toFixed(2)}</p>
+                  <div className="text-right shrink-0">
+                    <p style={{ fontWeight: 800, color: '#13201B', fontSize: 15 }}>{usd(invoice.grand_total)}</p>
                     <StatusPill invoice={invoice} />
                   </div>
                 </Link>
-              ))}
-            </div>
-          )}
+              ))
+            )}
+          </div>
         </div>
       </div>
     </div>

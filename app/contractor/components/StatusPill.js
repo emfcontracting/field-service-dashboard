@@ -9,11 +9,11 @@ import { translate } from '@/lib/contractorI18n';
 import { useLang } from './LangProvider';
 
 const TONES = {
-  gray:   { bg: 'rgba(107,114,128,0.2)', fg: '#9ca3af' },
-  yellow: { bg: 'rgba(234,179,8,0.2)',   fg: '#facc15' },
-  blue:   { bg: 'rgba(59,130,246,0.2)',  fg: '#60a5fa' },
-  red:    { bg: 'rgba(239,68,68,0.2)',   fg: '#f87171' },
-  green:  { bg: 'rgba(34,197,94,0.2)',   fg: '#4ade80' },
+  gray:   { bg: '#EEF2F0', fg: '#3A4943' },
+  yellow: { bg: '#FFEED8', fg: '#8A4B08' },
+  blue:   { bg: '#E3EEFB', fg: '#1D4F91' },
+  red:    { bg: '#FDE7E5', fg: '#B42318' },
+  green:  { bg: '#E6F4EC', fg: '#0B6340' },
 };
 
 /** tr = translate function (defaults to English) */
@@ -57,7 +57,7 @@ export default function StatusPill({ invoice, withHint = false }) {
   const emfPaidOnly = invoice?.emf_paid_at && invoice?.status !== 'paid';
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }} title={s.hint}>
-      <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '9999px', backgroundColor: tone.bg, color: tone.fg, fontWeight: 600, whiteSpace: 'nowrap' }}>
+      <span style={{ fontSize: '12px', padding: '3px 10px', borderRadius: '9999px', backgroundColor: tone.bg, color: tone.fg, fontWeight: 700, whiteSpace: 'nowrap' }}>
         {s.label}
       </span>
       {emfPaidOnly && (
@@ -66,7 +66,7 @@ export default function StatusPill({ invoice, withHint = false }) {
           {t('EMF paid')}
         </span>
       )}
-      {withHint && <span style={{ fontSize: '12px', color: '#9ca3af' }}>{s.hint}</span>}
+      {withHint && <span style={{ fontSize: '12px', color: '#6B7A73' }}>{s.hint}</span>}
     </span>
   );
 }

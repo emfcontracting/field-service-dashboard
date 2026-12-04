@@ -12,8 +12,8 @@ import { NEC_THRESHOLD, ESTIMATED_TAX_DUE } from '@/lib/taxEstimate';
 import { yearFigures } from '@/lib/taxYear';
 
 const money = (v) => '$' + (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const card = { backgroundColor: '#1f2937', border: '1px solid #374151', borderRadius: '12px', padding: '16px' };
-const muted = { color: '#9ca3af', fontSize: '12px' };
+const card = { backgroundColor: '#FFFFFF', border: '1px solid #E3EAE6', borderRadius: '20px', padding: '16px', boxShadow: '0 1px 2px rgba(19,32,27,0.04)' };
+const muted = { color: '#6B7A73', fontSize: '12px' };
 
 export default function YearOverview({ user, year }) {
   const { t } = useLang();
@@ -90,7 +90,7 @@ export default function YearOverview({ user, year }) {
 
   return (
     <div className="no-print" style={{ display: 'grid', gap: '16px', marginBottom: '24px' }}>
-      {error && <p style={{ color: '#f87171', fontSize: '14px' }}>{error}</p>}
+      {error && <p style={{ color: '#B42318', fontSize: '14px' }}>{error}</p>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
         <div style={card}>
@@ -100,7 +100,7 @@ export default function YearOverview({ user, year }) {
         </div>
         <div style={card}>
           <p style={muted}>{t('Waiting for payment')}</p>
-          <p style={{ fontSize: '24px', fontWeight: 'bold', margin: '4px 0', color: '#facc15' }}>{money(o.openTotal)}</p>
+          <p style={{ fontSize: '24px', fontWeight: 'bold', margin: '4px 0', color: '#8A5A00' }}>{money(o.openTotal)}</p>
           <p style={muted}>{t(o.openCount === 1 ? '{n} invoice' : '{n} invoices', { n: o.openCount })}{o.avgDays != null ? ' · ' + t('paid on average {days} days after sending', { days: o.avgDays }) : ''}</p>
         </div>
         <div style={card}>
@@ -115,7 +115,7 @@ export default function YearOverview({ user, year }) {
       <div style={card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <p style={{ fontWeight: 'bold', margin: 0 }}>{t('Estimate {year} — for planning, not tax advice', { year })}</p>
-          <button onClick={downloadPackage} style={{ padding: '8px 14px', backgroundColor: '#059669', borderRadius: '8px', color: 'white', fontWeight: 'bold', border: 'none', cursor: 'pointer' }}>
+          <button onClick={downloadPackage} style={{ padding: '8px 14px', backgroundColor: '#0E7A4F', borderRadius: '12px', color: '#FFFFFF', fontWeight: 800, border: 'none', cursor: 'pointer' }}>
             {t('📦 Download tax package (Excel)')}
           </button>
         </div>
@@ -126,20 +126,20 @@ export default function YearOverview({ user, year }) {
             <tr>
               <td style={{ padding: '4px 0' }}>
                 {t('Vehicle:')}{' '}
-                <select value={vehicle} onChange={e => setVehicle(e.target.value)} style={{ backgroundColor: '#374151', color: 'white', border: '1px solid #4b5563', borderRadius: '6px', padding: '2px 6px' }}>
+                <select value={vehicle} onChange={e => setVehicle(e.target.value)} style={{ backgroundColor: '#FFFFFF', color: '#13201B', border: '1px solid #D3DDD8', borderRadius: '6px', padding: '2px 6px' }}>
                   <option value="standard">{t('standard mileage ({n} mi)', { n: o.totalMiles.toFixed(0) })}</option>
                   <option value="actual">{t('actual expenses (gas, maintenance, …)')}</option>
                 </select>
               </td>
               <td style={{ textAlign: 'right' }}>− {money(o.vehicleDeduction)}</td>
             </tr>
-            <tr style={{ borderTop: '1px solid #374151' }}><td style={{ padding: '6px 0', fontWeight: 'bold' }}>{t('Estimated net profit')}</td><td style={{ textAlign: 'right', fontWeight: 'bold' }}>{money(o.profit)}</td></tr>
+            <tr style={{ borderTop: '1px solid #E3EAE6' }}><td style={{ padding: '6px 0', fontWeight: 'bold' }}>{t('Estimated net profit')}</td><td style={{ textAlign: 'right', fontWeight: 'bold' }}>{money(o.profit)}</td></tr>
             <tr><td style={{ padding: '4px 0' }}>{t('Self-employment tax (15.3% on 92.35%, SS up to {amount})', { amount: money(o.se.base) })}</td><td style={{ textAlign: 'right' }}>{money(o.se.total)}</td></tr>
             <tr>
               <td style={{ padding: '4px 0' }}>
                 {t('Income tax set-aside — your own %:')}{' '}
                 <input inputMode="decimal" value={setAside} onChange={e => setSetAside(e.target.value.replace(/[^\d.]/g, ''))} placeholder={t('e.g. 12')}
-                  style={{ width: '60px', backgroundColor: '#374151', color: 'white', border: '1px solid #4b5563', borderRadius: '6px', padding: '2px 6px' }} /> %
+                  style={{ width: '60px', backgroundColor: '#FFFFFF', color: '#13201B', border: '1px solid #D3DDD8', borderRadius: '6px', padding: '2px 6px' }} /> %
               </td>
               <td style={{ textAlign: 'right' }}>{money(o.incomeSetAside)}</td>
             </tr>
@@ -157,8 +157,8 @@ export default function YearOverview({ user, year }) {
                 const left = daysBetweenET(new Date(), d);
                 return (
                   <span key={d} style={{ padding: '4px 10px', borderRadius: '9999px', fontSize: '13px',
-                    backgroundColor: left < 0 ? '#374151' : left <= 30 ? 'rgba(234,179,8,0.2)' : 'rgba(59,130,246,0.15)',
-                    color: left < 0 ? '#9ca3af' : left <= 30 ? '#facc15' : '#93c5fd' }}>
+                    backgroundColor: left < 0 ? '#EEF2F0' : left <= 30 ? '#FFEED8' : '#E3EEFB',
+                    color: left < 0 ? '#3A4943' : left <= 30 ? '#8A4B08' : '#1D4F91' }}>
                     Q{i + 1}: {fmtDateShort(d)}{left >= 0 && left <= 30 ? ' · ' + t('in {n} days', { n: left }) : ''}{left < 0 ? ' · ' + t('past') : ''}
                   </span>
                 );

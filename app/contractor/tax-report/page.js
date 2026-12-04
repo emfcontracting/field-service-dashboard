@@ -190,7 +190,7 @@ export default function TaxReport() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#111827', color: 'white' }}>
+    <div style={{ minHeight: '100vh', backgroundColor: '#F6F8F7', color: '#13201B' }}>
       {/* Print styles */}
       <style jsx global>{`
         @media print {
@@ -206,22 +206,22 @@ export default function TaxReport() {
       `}</style>
 
       {/* Header */}
-      <header className="no-print" style={{ backgroundColor: '#1f2937', borderBottom: '1px solid #374151', padding: '16px' }}>
+      <header className="no-print" style={{ backgroundColor: '#0E3B2E', color: '#FFFFFF', padding: '16px' }}>
         <div style={{ maxWidth: '1024px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <Link href="/contractor/dashboard" style={{ padding: '8px 12px', backgroundColor: '#374151', borderRadius: '8px', fontSize: '14px', color: 'white', textDecoration: 'none' }}>
+            <Link href="/contractor/dashboard" style={{ padding: '8px 12px', backgroundColor: 'rgba(255,255,255,.14)', borderRadius: '12px', fontSize: '14px', color: 'white', textDecoration: 'none' }}>
               {t('← Back')}
             </Link>
             <div>
               <h1 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>{t('📊 Year-End Tax Report')}</h1>
-              <p style={{ fontSize: '12px', color: '#9ca3af', margin: '4px 0 0 0' }}>{t('Income breakdown for tax preparation')}</p>
+              <p style={{ fontSize: '12px', color: '#A9D8C2', margin: '4px 0 0 0' }}>{t('Income breakdown for tax preparation')}</p>
             </div>
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Link href="/contractor/mileage" style={{ padding: '10px 16px', backgroundColor: '#374151', borderRadius: '8px', fontSize: '14px', color: 'white', textDecoration: 'none' }}>
+            <Link href="/contractor/mileage" style={{ padding: '10px 16px', backgroundColor: 'rgba(255,255,255,.14)', borderRadius: '12px', fontSize: '14px', color: 'white', textDecoration: 'none' }}>
               {t('🚗 Mileage')}
             </Link>
-            <Link href="/contractor/tax-records" style={{ padding: '10px 16px', backgroundColor: '#374151', borderRadius: '8px', fontSize: '14px', color: 'white', textDecoration: 'none' }}>
+            <Link href="/contractor/tax-records" style={{ padding: '10px 16px', backgroundColor: 'rgba(255,255,255,.14)', borderRadius: '12px', fontSize: '14px', color: 'white', textDecoration: 'none' }}>
               {t('💳 Expenses')}
             </Link>
             <select
@@ -229,9 +229,9 @@ export default function TaxReport() {
               onChange={(e) => setYear(parseInt(e.target.value))}
               style={{ 
                 padding: '10px 16px', 
-                backgroundColor: '#374151', 
+                backgroundColor: 'rgba(255,255,255,.14)', 
                 border: '1px solid #4b5563',
-                borderRadius: '8px', 
+                borderRadius: '12px', 
                 color: 'white',
                 fontSize: '14px',
                 cursor: 'pointer'
@@ -246,11 +246,11 @@ export default function TaxReport() {
               disabled={!summary || invoices.length === 0}
               style={{ 
                 padding: '10px 16px', 
-                backgroundColor: summary && invoices.length > 0 ? '#059669' : '#4b5563', 
-                borderRadius: '8px', 
+                backgroundColor: summary && invoices.length > 0 ? '#7CF2B4' : 'rgba(255,255,255,.10)', 
+                borderRadius: '12px', 
                 fontSize: '14px', 
                 fontWeight: 'bold',
-                color: 'white', 
+                color: '#0E3B2E', 
                 border: 'none', 
                 cursor: summary && invoices.length > 0 ? 'pointer' : 'not-allowed'
               }}
@@ -261,8 +261,8 @@ export default function TaxReport() {
               onClick={printReport}
               style={{ 
                 padding: '10px 16px', 
-                backgroundColor: '#6b7280', 
-                borderRadius: '8px', 
+                backgroundColor: 'rgba(255,255,255,.14)', 
+                borderRadius: '12px', 
                 fontSize: '14px', 
                 fontWeight: 'bold',
                 color: 'white', 
@@ -280,17 +280,17 @@ export default function TaxReport() {
         <YearOverview user={user} year={year} />
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '48px', color: '#9ca3af' }}>
+          <div style={{ textAlign: 'center', padding: '48px', color: '#6B7A73' }}>
             Loading {year} data...
           </div>
         ) : invoices.length === 0 ? (
-          <div style={{ backgroundColor: '#1f2937', borderRadius: '12px', padding: '48px', textAlign: 'center' }}>
+          <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E3EAE6', borderRadius: '20px', padding: '48px', textAlign: 'center' }}>
             <p style={{ fontSize: '48px', marginBottom: '16px' }}>📭</p>
-            <p style={{ color: '#9ca3af', marginBottom: '8px' }}>No paid invoices found for {year}</p>
-            <p style={{ color: '#6b7280', fontSize: '14px' }}>{t('Only invoices marked as "Paid" are included in this report')}</p>
+            <p style={{ color: '#3A4943', marginBottom: '8px' }}>No paid invoices found for {year}</p>
+            <p style={{ color: '#6B7A73', fontSize: '14px' }}>{t('Only invoices marked as "Paid" are included in this report')}</p>
           </div>
         ) : (
-          <div className="print-content" style={{ backgroundColor: '#ffffff', color: '#111827', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
+          <div className="print-content" style={{ backgroundColor: '#ffffff', color: '#111827', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 1px 3px rgba(19,32,27,0.08)', border: '1px solid #E3EAE6' }}>
             {/* Report Header */}
             <div style={{ backgroundColor: '#1f2937', color: 'white', padding: '24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>

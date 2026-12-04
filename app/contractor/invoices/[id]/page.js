@@ -202,16 +202,16 @@ export default function ViewInvoice() {
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', backgroundColor: '#111827', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ color: 'white' }}>{t('Loading...')}</div>
+      <div style={{ minHeight: '100vh', backgroundColor: '#F6F8F7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ color: '#56655E', fontWeight: 600 }}>{t('Loading...')}</div>
       </div>
     );
   }
 
   if (!user || !invoice) {
     return (
-      <div style={{ minHeight: '100vh', backgroundColor: '#111827', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ color: 'white' }}>{t('Invoice not found')}</div>
+      <div style={{ minHeight: '100vh', backgroundColor: '#F6F8F7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ color: '#56655E', fontWeight: 600 }}>{t('Invoice not found')}</div>
       </div>
     );
   }
@@ -223,7 +223,7 @@ export default function ViewInvoice() {
   const businessName = user.profile?.business_name || `${user.first_name} ${user.last_name}`;
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#111827', color: 'white' }}>
+    <div style={{ minHeight: '100vh', backgroundColor: '#F6F8F7', color: '#13201B' }}>
       {/* Print styles */}
       <style jsx global>{`
         @media print {
@@ -238,10 +238,10 @@ export default function ViewInvoice() {
       `}</style>
 
       {/* Header */}
-      <header className="no-print" style={{ backgroundColor: '#1f2937', borderBottom: '1px solid #374151', padding: '16px' }}>
+      <header className="no-print" style={{ backgroundColor: '#0E3B2E', color: '#FFFFFF', padding: '16px' }}>
         <div style={{ maxWidth: '896px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <Link href="/contractor/invoices" style={{ padding: '8px 12px', backgroundColor: '#374151', borderRadius: '8px', fontSize: '14px', color: 'white', textDecoration: 'none' }}>
+            <Link href="/contractor/invoices" style={{ padding: '8px 12px', backgroundColor: 'rgba(255,255,255,.14)', borderRadius: '12px', fontSize: '14px', color: 'white', textDecoration: 'none' }}>
               {t('← Back')}
             </Link>
             <div>
@@ -257,11 +257,11 @@ export default function ViewInvoice() {
               disabled={pdfLoading}
               style={{ 
                 padding: '10px 16px', 
-                backgroundColor: pdfLoading ? '#4b5563' : '#2563eb', 
-                borderRadius: '8px', 
+                backgroundColor: pdfLoading ? 'rgba(255,255,255,.10)' : '#7CF2B4', 
+                borderRadius: '12px', 
                 fontSize: '14px', 
                 fontWeight: 'bold',
-                color: 'white', 
+                color: '#0E3B2E', 
                 border: 'none', 
                 cursor: pdfLoading ? 'wait' : 'pointer',
                 opacity: pdfLoading ? 0.7 : 1
@@ -275,8 +275,8 @@ export default function ViewInvoice() {
               onClick={printInvoice}
               style={{ 
                 padding: '10px 16px', 
-                backgroundColor: '#6b7280', 
-                borderRadius: '8px', 
+                backgroundColor: 'rgba(255,255,255,.14)', 
+                borderRadius: '12px', 
                 fontSize: '14px', 
                 fontWeight: 'bold',
                 color: 'white', 
@@ -293,20 +293,20 @@ export default function ViewInvoice() {
                 <button 
                   onClick={sendInvoice}
                   disabled={sending}
-                  style={{ padding: '10px 16px', backgroundColor: sending ? '#4b5563' : '#16a34a', borderRadius: '8px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: sending ? 'wait' : 'pointer' }}
+                  style={{ padding: '10px 16px', backgroundColor: sending ? 'rgba(255,255,255,.10)' : '#7CF2B4', borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', color: '#0E3B2E', border: 'none', cursor: sending ? 'wait' : 'pointer' }}
                 >
                   {sending ? t('⏳ Sending...') : (invoiceRecipient(invoice).isEmf ? t('📧 Send to EMF') : t('📧 Send to client'))}
                 </button>
                 <button 
                   onClick={markAsSent}
-                  style={{ padding: '10px 16px', backgroundColor: '#374151', borderRadius: '8px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
+                  style={{ padding: '10px 16px', backgroundColor: 'rgba(255,255,255,.14)', borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
                   title={t('Already sent it yourself')}
                 >
                   {t('📤 Mark as Sent')}
                 </button>
                 <button 
                   onClick={deleteInvoice} 
-                  style={{ padding: '10px 16px', backgroundColor: '#dc2626', borderRadius: '8px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
+                  style={{ padding: '10px 16px', backgroundColor: '#E5484D', borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
                 >
                   {t('🗑️ Delete')}
                 </button>
@@ -317,7 +317,7 @@ export default function ViewInvoice() {
             {invoice.emf_review_status === 'rejected' && (
               <button
                 onClick={correctInvoice}
-                style={{ padding: '10px 16px', backgroundColor: '#2563eb', borderRadius: '8px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
+                style={{ padding: '10px 16px', backgroundColor: '#7CF2B4', borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', color: '#0E3B2E', border: 'none', cursor: 'pointer' }}
                 title={t('Copies this invoice as a new draft — fix it and send it again')}
               >
                 {t('✏️ Correct')}
@@ -328,7 +328,7 @@ export default function ViewInvoice() {
             {invoice.status !== 'draft' && invoice.emf_review_status === 'rejected' && (
               <button
                 onClick={deleteInvoice}
-                style={{ padding: '10px 16px', backgroundColor: '#dc2626', borderRadius: '8px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
+                style={{ padding: '10px 16px', backgroundColor: '#E5484D', borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
               >
                 {t('🗑️ Delete')}
               </button>
@@ -338,7 +338,7 @@ export default function ViewInvoice() {
               <button
                 onClick={sendReminder}
                 disabled={sending}
-                style={{ padding: '10px 16px', backgroundColor: '#b45309', borderRadius: '8px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
+                style={{ padding: '10px 16px', backgroundColor: '#b45309', borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
                 title={invoice.last_reminder_at ? t('Last reminder {date} ({n} sent)', { date: new Date(invoice.last_reminder_at).toLocaleDateString('en-US', { timeZone: 'America/New_York' }), n: invoice.reminder_count || 1 }) : ''}
               >
                 {t('🔔 Payment reminder')}{invoice.reminder_count ? ` (${invoice.reminder_count})` : ''}
@@ -351,11 +351,11 @@ export default function ViewInvoice() {
                 onClick={markAsPaid}
                 style={{ 
                   padding: '10px 16px', 
-                  backgroundColor: '#059669', 
-                  borderRadius: '8px', 
+                  backgroundColor: '#7CF2B4', 
+                  borderRadius: '12px', 
                   fontSize: '14px', 
                   fontWeight: 'bold', 
-                  color: 'white', 
+                  color: '#0E3B2E', 
                   border: 'none', 
                   cursor: 'pointer',
                   animation: 'pulse 2s infinite'
@@ -368,7 +368,7 @@ export default function ViewInvoice() {
             {invoice.status === 'paid' && (
               <button
                 onClick={undoPaid}
-                style={{ padding: '10px 16px', backgroundColor: '#374151', borderRadius: '8px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
+                style={{ padding: '10px 16px', backgroundColor: 'rgba(255,255,255,.14)', borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
               >
                 {t('↩ Undo Paid')}
               </button>
@@ -390,7 +390,7 @@ export default function ViewInvoice() {
           zIndex: 50, 
           maxWidth: '400px', 
           textAlign: 'center', 
-          backgroundColor: message.type === 'success' ? '#16a34a' : '#dc2626', 
+          backgroundColor: message.type === 'success' ? '#0E7A4F' : '#B42318', 
           color: 'white' 
         }}>
           {message.text}
@@ -420,9 +420,9 @@ export default function ViewInvoice() {
 
         {/* Instructions for draft invoices */}
         {invoice.status === 'draft' && (
-          <div className="no-print" style={{ backgroundColor: 'rgba(30, 58, 138, 0.3)', border: '1px solid rgba(59, 130, 246, 0.5)', borderRadius: '12px', padding: '16px', marginBottom: '24px' }}>
-            <h3 style={{ fontWeight: 'bold', color: '#60a5fa', marginBottom: '8px' }}>{t('📋 How to Send Your Invoice')}</h3>
-            <ol style={{ color: '#d1d5db', fontSize: '14px', margin: 0, paddingLeft: '20px' }}>
+          <div className="no-print" style={{ backgroundColor: '#F0F6FD', border: '1px solid #C9DCF3', borderRadius: '20px', padding: '16px', marginBottom: '24px' }}>
+            <h3 style={{ fontWeight: 'bold', color: '#1D4F91', marginBottom: '8px' }}>{t('📋 How to Send Your Invoice')}</h3>
+            <ol style={{ color: '#3A4943', fontSize: '14px', margin: 0, paddingLeft: '20px' }}>
               <li>{t('Check the invoice below')}</li>
               <li>{t('Click')} <strong>{t('"Send"')}</strong> {t('— the PDF goes to')} <strong>{invoiceRecipient(invoice).email || invoiceRecipient(invoice).name}</strong> {t('and you get a copy')}</li>
               <li>{t('Sent it yourself already? Use')} <strong>{t('"Mark as Sent"')}</strong></li>
@@ -432,9 +432,9 @@ export default function ViewInvoice() {
 
         {/* Instructions for sent invoices */}
         {invoice.status === 'sent' && (
-          <div className="no-print" style={{ backgroundColor: 'rgba(234, 179, 8, 0.1)', border: '1px solid rgba(234, 179, 8, 0.3)', borderRadius: '12px', padding: '16px', marginBottom: '24px' }}>
-            <h3 style={{ fontWeight: 'bold', color: '#facc15', marginBottom: '8px' }}>{t('💰 Waiting for Payment')}</h3>
-            <p style={{ color: '#d1d5db', fontSize: '14px', margin: 0 }}>
+          <div className="no-print" style={{ backgroundColor: '#FFF7EC', border: '1px solid #F4DDBA', borderRadius: '20px', padding: '16px', marginBottom: '24px' }}>
+            <h3 style={{ fontWeight: 'bold', color: '#8A4B08', marginBottom: '8px' }}>{t('💰 Waiting for Payment')}</h3>
+            <p style={{ color: '#3A4943', fontSize: '14px', margin: 0 }}>
               {t('Once you receive payment from {name}, click', { name: invoiceRecipient(invoice).name })} <strong>{t('"Mark as Paid"')}</strong> {t('to update the status.')}
             </p>
           </div>
@@ -442,9 +442,9 @@ export default function ViewInvoice() {
 
         {/* Paid confirmation */}
         {invoice.status === 'paid' && (
-          <div className="no-print" style={{ backgroundColor: 'rgba(34, 197, 94, 0.1)', border: '1px solid rgba(34, 197, 94, 0.3)', borderRadius: '12px', padding: '16px', marginBottom: '24px' }}>
-            <h3 style={{ fontWeight: 'bold', color: '#4ade80', marginBottom: '8px' }}>{t('✅ Invoice Paid')}</h3>
-            <p style={{ color: '#d1d5db', fontSize: '14px', margin: 0 }}>
+          <div className="no-print" style={{ backgroundColor: '#EEF8F2', border: '1px solid #BFE3CF', borderRadius: '20px', padding: '16px', marginBottom: '24px' }}>
+            <h3 style={{ fontWeight: 'bold', color: '#0B6340', marginBottom: '8px' }}>{t('✅ Invoice Paid')}</h3>
+            <p style={{ color: '#3A4943', fontSize: '14px', margin: 0 }}>
               {t('This invoice was marked as paid on {date}.', { date: fmtDate(invoice.paid_at, 'N/A') })}
             </p>
           </div>
@@ -458,7 +458,7 @@ export default function ViewInvoice() {
             color: '#111827',
             borderRadius: '12px',
             overflow: 'hidden',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+            boxShadow: '0 1px 3px rgba(19,32,27,0.08)', border: '1px solid #E3EAE6',
             fontFamily: 'Arial, Helvetica, sans-serif'
           }}
         >

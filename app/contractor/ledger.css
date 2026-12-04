@@ -1,0 +1,76 @@
+/* =============================================================================
+   Subcontractor portal — "Ledger Green" theme (design option 5, Dec 2026)
+   Tailwind v4 builds every color utility from CSS variables (--color-*), so the
+   portal's existing classes (bg-gray-800, text-gray-400, bg-blue-600 …) are
+   re-pointed here to the light Ledger palette instead of rewriting each page.
+   Scope: .ledger (set by LedgerShell; print views are left out).
+   Deep green #0E3B2E · ink #13201B · mint #7CF2B4 · green #0E7A4F · sheet #F6F8F7
+   ============================================================================= */
+
+.ledger {
+  /* surfaces: the dark gray scale becomes the light Ledger scale */
+  --color-gray-900: #F6F8F7;   /* page */
+  --color-gray-800: #FFFFFF;   /* cards */
+  --color-gray-700: #E8EEEB;   /* inputs, secondary buttons, card borders */
+  --color-gray-600: #D3DDD8;   /* input borders, hover */
+  --color-gray-500: #6B7A73;   /* muted text */
+  --color-gray-400: #56655E;   /* secondary text */
+  --color-gray-300: #3A4943;
+  --color-gray-200: #E3EAE6;
+  --color-gray-100: #F1F5F3;
+  /* actions */
+  --color-blue-700: #0A1510;  --color-blue-600: #13201B;  --color-blue-500: #0E7A4F;
+  --color-blue-400: #0E7A4F;  --color-blue-300: #0E7A4F;  --color-blue-200: #CFEFDF;
+  --color-green-700: #0B6340; --color-green-600: #0E7A4F; --color-green-500: #2BA36B;
+  --color-green-400: #0E7A4F; --color-green-300: #0E7A4F; --color-green-200: #DDF5E8; --color-green-900: #9ED8BD;
+  --color-red-700: #9F2A1E;   --color-red-600: #C0392B;   --color-red-500: #E5484D;
+  --color-red-400: #B42318;   --color-red-300: #B42318;
+  --color-yellow-700: #8A5A00; --color-yellow-600: #B7791F; --color-yellow-500: #E0A100;
+  --color-yellow-400: #8A5A00; --color-yellow-300: #8A5A00; --color-yellow-200: #8A5A00; --color-yellow-900: #F5D58A;
+  --color-orange-500: #E8772E; --color-orange-400: #B4570A; --color-orange-300: #B4570A; --color-orange-900: #F7C99A;
+  --color-red-900: #9F2A1E;    --color-red-800: #7F1D1D;   --color-blue-900: #9ED8BD;
+  --color-purple-700: #573FA0; --color-purple-600: #6B4FBF; --color-purple-300: #6B4FBF; --color-purple-200: #6B4FBF;
+
+  min-height: 100vh;
+  background: #F6F8F7;
+  color: #13201B;
+  font-family: var(--font-manrope), Manrope, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* page roots were "text-white" on dark — now ink on light */
+.ledger .text-white { color: #13201B; }
+/* …but text on filled buttons and badges stays white */
+.ledger :is(.bg-blue-600, .bg-green-600, .bg-red-600, .bg-red-700, .bg-red-500, .bg-red-900, .bg-green-700, .bg-blue-500, .bg-yellow-600, .bg-purple-600) { color: #FFFFFF; }
+
+/* shape: softer, rounder cards and buttons */
+.ledger .rounded-xl { border-radius: 20px; }
+.ledger .rounded-lg { border-radius: 12px; }
+.ledger .bg-gray-800.rounded-xl { box-shadow: 0 1px 2px rgba(19, 32, 27, 0.05); }
+.ledger input, .ledger select, .ledger textarea { color: #13201B; }
+.ledger input::placeholder, .ledger textarea::placeholder { color: #8A9891; }
+.ledger option { color: #13201B; background: #FFFFFF; }
+.ledger :is(input, select, textarea):focus { outline: 2px solid #0E7A4F; outline-offset: 1px; }
+
+/* page headers: the deep green band of the design */
+.ledger header {
+  --color-gray-800: #0E3B2E;
+  --color-gray-700: rgba(255, 255, 255, 0.14);
+  --color-gray-600: rgba(255, 255, 255, 0.24);
+  --color-gray-500: #A9D8C2;
+  --color-gray-400: #A9D8C2;
+  --color-blue-600: #7CF2B4;  --color-blue-700: #A6F7CF;
+  --color-gray-300: #DDEFE6;  --color-gray-200: #EAF6F0;
+  --color-blue-400: #7CF2B4;  --color-blue-300: #A6F7CF;  --color-green-400: #7CF2B4;
+  --color-red-400: #FFB4A8;   --color-red-300: #FFCFC7;   --color-yellow-400: #FFD27A;
+  background-color: #0E3B2E;
+  border-color: transparent !important;
+  color: #FFFFFF;
+}
+.ledger header .text-white, .ledger header h1, .ledger header h2 { color: #FFFFFF; }
+.ledger header .bg-blue-600 { color: #13201B; }
+.ledger header :is(input, select) { color: #FFFFFF; }
+.ledger header option { color: #13201B; }
+
+/* headings */
+.ledger h1, .ledger h2, .ledger h3 { letter-spacing: -0.01em; }

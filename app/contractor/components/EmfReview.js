@@ -12,9 +12,9 @@ function day(ts) {
 
 export function emfBadges(invoice, t = (s) => s) {
   const out = [];
-  if (invoice?.emf_review_status === 'accepted') out.push({ key: 'acc', text: t('EMF ACCEPTED'), bg: 'rgba(59,130,246,0.2)', fg: '#60a5fa' });
-  if (invoice?.emf_review_status === 'rejected') out.push({ key: 'rej', text: t('EMF REJECTED'), bg: 'rgba(239,68,68,0.2)', fg: '#f87171' });
-  if (invoice?.emf_paid_at) out.push({ key: 'paid', text: t('EMF PAID'), bg: 'rgba(34,197,94,0.2)', fg: '#4ade80' });
+  if (invoice?.emf_review_status === 'accepted') out.push({ key: 'acc', text: t('EMF ACCEPTED'), bg: '#E3EEFB', fg: '#1D4F91' });
+  if (invoice?.emf_review_status === 'rejected') out.push({ key: 'rej', text: t('EMF REJECTED'), bg: '#FDE7E5', fg: '#B42318' });
+  if (invoice?.emf_paid_at) out.push({ key: 'paid', text: t('EMF PAID'), bg: '#E6F4EC', fg: '#0B6340' });
   return out;
 }
 
@@ -33,23 +33,23 @@ export function EmfReviewPanel({ invoice }) {
   const rejected = invoice.emf_review_status === 'rejected';
   return (
     <div className="no-print" style={{
-      backgroundColor: rejected ? 'rgba(239,68,68,0.1)' : 'rgba(59,130,246,0.1)',
-      border: `1px solid ${rejected ? 'rgba(239,68,68,0.4)' : 'rgba(59,130,246,0.4)'}`,
-      borderRadius: '12px', padding: '16px', marginBottom: '24px',
+      backgroundColor: rejected ? '#FDF1F0' : '#F0F6FD',
+      border: `1px solid ${rejected ? '#F4C7C2' : '#C9DCF3'}`,
+      borderRadius: '20px', padding: '16px', marginBottom: '24px',
     }}>
-      <h3 style={{ fontWeight: 'bold', color: rejected ? '#f87171' : '#60a5fa', marginBottom: '8px' }}>
+      <h3 style={{ fontWeight: 'bold', color: rejected ? '#B42318' : '#1D4F91', marginBottom: '8px' }}>
         {rejected ? t('❌ EMF rejected this invoice') : invoice.emf_review_status === 'accepted' ? t('✅ EMF accepted this invoice') : '🏢 EMF'}
       </h3>
       {invoice.emf_review_status && (
-        <p style={{ color: '#d1d5db', fontSize: '14px', margin: '0 0 6px' }}>
+        <p style={{ color: '#3A4943', fontSize: '14px', margin: '0 0 6px' }}>
           {day(invoice.emf_reviewed_at)}{invoice.emf_review_note ? ` — ${invoice.emf_review_note}` : ''}
         </p>
       )}
       {invoice.emf_paid_at && (
-        <p style={{ color: '#d1d5db', fontSize: '14px', margin: '0 0 6px' }}>{t('EMF recorded payment on {date}.', { date: day(invoice.emf_paid_at) })}</p>
+        <p style={{ color: '#3A4943', fontSize: '14px', margin: '0 0 6px' }}>{t('EMF recorded payment on {date}.', { date: day(invoice.emf_paid_at) })}</p>
       )}
       {rejected && (
-        <p style={{ color: '#d1d5db', fontSize: '14px', margin: 0 }}>
+        <p style={{ color: '#3A4943', fontSize: '14px', margin: 0 }}>
           {t('Press “Correct”: you get a copy as a new draft to fix and send again. This one stays as a record.')}
         </p>
       )}

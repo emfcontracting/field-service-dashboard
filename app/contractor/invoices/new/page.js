@@ -332,7 +332,7 @@ export default function CreateInvoice() {
                 const h = left.reduce((s, e) => s + (e.minutes || 0), 0) / 60;
                 return left.length > 0 ? (
                   <div className="flex items-center justify-between gap-3 bg-green-900/30 border border-green-700 rounded-lg p-3">
-                    <span className="text-sm">{t('⏱️ Not invoiced yet: {n} time entries · {h} h', { n: left.length, h: h.toFixed(2) })}</span>
+                    <span className="text-sm">{t('🕒 Not invoiced yet: {n} work-hour entries · {h} h', { n: left.length, h: h.toFixed(2) })}</span>
                     <button type="button" onClick={() => addTimeLines(left)} className="px-3 py-1 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-bold">{t('Add to invoice')}</button>
                   </div>
                 ) : null;

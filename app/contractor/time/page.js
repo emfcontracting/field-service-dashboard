@@ -1,6 +1,6 @@
 'use client';
-// Time tracking for customers other than EMF (EMF hours come from the hours
-// log). Start/stop timer or log time by hand; unbilled time per customer goes
+// Work hours for customers other than EMF (EMF hours come from the hours
+// log). Clock in / clock out or add hours by hand; unbilled hours per customer go
 // onto an invoice with one click (New Invoice picks it up).
 import { useEffect, useMemo, useState } from 'react';
 import { useLang } from '@/app/contractor/components/LangProvider';
@@ -59,7 +59,7 @@ export default function TimePage() {
     setBusy(true); setError('');
     try {
       const r = await contractorApi.timeAction(body);
-      if (r.capped) alert(t('The timer ran more than 24 hours — saved as 24 h. Please correct it.'));
+      if (r.capped) alert(t('You were clocked in for more than 24 hours — saved as 24 h. Please correct it.'));
       if (body.action === 'stop' || body.action === 'manual') setDesc('');
       setManual(null);
       await load();
@@ -73,7 +73,7 @@ export default function TimePage() {
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   async function remove(e) {
-    if (!confirm(t('Delete this time entry?'))) return;
+    if (!confirm(t('Delete this work-hour entry?'))) return;
     try { await contractorApi.deleteTime(e.entry_id); setEdit(null); await load(); } catch (err) { setError(err.message); }
   }
 
@@ -97,7 +97,7 @@ export default function TimePage() {
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link href="/contractor/dashboard" className="px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm">{t('← Back')}</Link>
-            <h1 className="text-xl font-bold">{t('⏱️ Time tracking')}</h1>
+            <h1 className="text-xl font-bold">{t('🕒 Work hours')}</h1>
           </div>
           <Link href="/contractor/customers" className="px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm">{t('👥 Customers')}</Link>
         </div>
@@ -109,7 +109,7 @@ export default function TimePage() {
 
         {customers.length === 0 && !running ? (
           <div className="bg-gray-800 rounded-xl border border-gray-700 p-4">
-            <p className="mb-3">{t('Add a customer first, then start the timer for them.')}</p>
+            <p className="mb-3">{t('Add a customer first, then clock in for them.')}</p>
             <Link href="/contractor/customers" className="inline-block px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-bold">{t('+ Customer')}</Link>
           </div>
         ) : (
@@ -125,12 +125,12 @@ export default function TimePage() {
                   <p className="text-3xl font-mono font-bold">{clock(now - new Date(running.started_at).getTime())}</p>
                   <p className="text-xs text-gray-400">{t('since {time}', { time: fmtTime(running.started_at) })}</p>
                 </div>
-                <button disabled={busy} onClick={() => act({ action: 'stop', description: desc })} className="px-6 py-3 bg-red-600 hover:bg-red-700 rounded-lg font-bold text-lg disabled:opacity-50">{t('■ Stop')}</button>
+                <button disabled={busy} onClick={() => act({ action: 'stop', description: desc })} className="px-6 py-3 bg-red-600 hover:bg-red-700 rounded-lg font-bold text-lg disabled:opacity-50">{t('■ Clock out')}</button>
               </div>
             ) : (
               <div className="flex gap-2">
-                <button disabled={busy || !pick} onClick={() => act({ action: 'start', customer_id: pick, description: desc })} className="flex-1 py-3 bg-green-600 hover:bg-green-700 rounded-lg font-bold text-lg disabled:opacity-50">{t('▶ Start')}</button>
-                <button onClick={() => setManual({ date: dateKeyET(), hours: '', rate: '' })} className="px-4 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg">{t('+ By hand')}</button>
+                <button disabled={busy || !pick} onClick={() => act({ action: 'start', customer_id: pick, description: desc })} className="flex-1 py-3 bg-green-600 hover:bg-green-700 rounded-lg font-bold text-lg disabled:opacity-50">{t('▶ Clock in')}</button>
+                <button onClick={() => setManual({ date: dateKeyET(), hours: '', rate: '' })} className="px-4 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg">{t('+ Add hours manually')}</button>
               </div>
             )}
             {manual && (
@@ -160,7 +160,7 @@ export default function TimePage() {
 
         <div className="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden">
           <h2 className="font-bold p-4 border-b border-gray-700">{t('Last 90 days')}</h2>
-          {entries.length === 0 ? <p className="p-4 text-sm text-gray-500">{t('No time logged.')}</p> : (
+          {entries.length === 0 ? <p className="p-4 text-sm text-gray-500">{t('No work hours logged.')}</p> : (
             <ul className="divide-y divide-gray-700">
               {entries.map(e => (
                 <li key={e.entry_id} className="p-4">

@@ -142,7 +142,7 @@ export default function ContractorDashboard() {
       try {
         const [now, ub] = await Promise.all([contractorApi.time({ days: 1 }), contractorApi.time({ unbilled: 1 })]);
         if (now.running) {
-          list.unshift({ key: 'timer', tone: 'yellow', text: t('⏱️ Timer running for {name} since {time}', { name: now.running.customer?.name || '', time: fmtTime(now.running.started_at) }), href: '/contractor/time', action: t('Stop') });
+          list.unshift({ key: 'timer', tone: 'yellow', text: t('🕒 Clocked in for {name} since {time}', { name: now.running.customer?.name || '', time: fmtTime(now.running.started_at) }), href: '/contractor/time', action: t('Clock out') });
         }
         const by = {};
         for (const e of ub.entries || []) {
@@ -283,7 +283,7 @@ export default function ContractorDashboard() {
         {/* Timer for own customers */}
         <Link href="/contractor/time"
           className="flex items-center justify-center gap-2 bg-gray-800 border border-gray-700 hover:bg-gray-700 rounded-xl py-3 font-bold">
-          {t('⏱️ Timer for your customers')}
+          {t('🕒 Work hours for your customers')}
         </Link>
 
         {/* Quick receipt */}

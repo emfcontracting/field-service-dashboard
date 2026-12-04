@@ -70,7 +70,7 @@ export default function CustomersPage() {
       </header>
 
       <div className="max-w-3xl mx-auto p-4 space-y-4">
-        <p className="text-sm text-gray-400">{t('Your clients other than EMF. Pick them on invoices, estimates and the timer.')}</p>
+        <p className="text-sm text-gray-400">{t('Your clients other than EMF. Pick them on invoices, estimates and work hours.')}</p>
         {error && <p className="text-sm text-red-400">{error}</p>}
 
         {form && (
@@ -89,7 +89,7 @@ export default function CustomersPage() {
             </div>
             <div>
               <input inputMode="decimal" className={input} placeholder={t('Hourly rate for this customer (optional)')} {...f('hourly_rate')} />
-              <p className="text-xs text-gray-500 mt-1">{t('Used by the timer. Empty = your normal hourly rate.')}</p>
+              <p className="text-xs text-gray-500 mt-1">{t('Used for work hours. Empty = your normal hourly rate.')}</p>
             </div>
             <textarea className={input} rows={2} placeholder={t('Notes')} {...f('notes')} />
             <div className="flex gap-2 flex-wrap">

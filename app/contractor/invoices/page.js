@@ -121,7 +121,7 @@ export default function ContractorInvoices() {
         <div className="grid grid-cols-3 gap-2">
           <Link href="/contractor/estimates" className="bg-gray-800 border border-gray-700 hover:bg-gray-700 rounded-lg py-2 text-center text-sm">{t('📄 Estimates')}</Link>
           <Link href="/contractor/customers" className="bg-gray-800 border border-gray-700 hover:bg-gray-700 rounded-lg py-2 text-center text-sm">{t('👥 Customers')}</Link>
-          <Link href="/contractor/time" className="bg-gray-800 border border-gray-700 hover:bg-gray-700 rounded-lg py-2 text-center text-sm">{t('⏱️ Timer')}</Link>
+          <Link href="/contractor/time" className="bg-gray-800 border border-gray-700 hover:bg-gray-700 rounded-lg py-2 text-center text-sm">{t('🕒 Work hours')}</Link>
         </div>
 
         {/* Filter Tabs */}

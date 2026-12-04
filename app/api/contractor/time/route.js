@@ -60,7 +60,7 @@ export async function POST(request) {
     const c = await ownCustomer(sb, userId, body.customer_id);
     if (!c) return NextResponse.json({ error: 'Pick a customer' }, { status: 400 });
     const { data: running } = await sb.from('contractor_time_entries').select('entry_id').eq('user_id', userId).is('ended_at', null).maybeSingle();
-    if (running) return NextResponse.json({ error: 'A timer is already running — stop it first' }, { status: 409 });
+    if (running) return NextResponse.json({ error: 'You are already clocked in — clock out first' }, { status: 409 });
     const { data, error } = await sb.from('contractor_time_entries').insert({
       user_id: userId, customer_id: c.customer_id, started_at: now.toISOString(),
       description: clip(body.description, 300), rate: c.hourly_rate ?? p.contractor.hourly_rate ?? null,
@@ -71,7 +71,7 @@ export async function POST(request) {
 
   if (body.action === 'stop') {
     const { data: run } = await sb.from('contractor_time_entries').select('*').eq('user_id', userId).is('ended_at', null).maybeSingle();
-    if (!run) return NextResponse.json({ error: 'No timer running' }, { status: 409 });
+    if (!run) return NextResponse.json({ error: 'You are not clocked in' }, { status: 409 });
     // A timer left running for days is capped at 24 h — the sub edits it after.
     const minutes = Math.min(1440, Math.max(0, Math.round((now - new Date(run.started_at)) / 60000)));
     const ended = new Date(new Date(run.started_at).getTime() + minutes * 60000);

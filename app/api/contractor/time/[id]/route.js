@@ -28,7 +28,7 @@ export async function PATCH(request, { params }) {
   const update = { updated_at: new Date().toISOString() };
   if (body.description !== undefined) update.description = clip(body.description, 300);
   if (body.minutes !== undefined) {
-    if (!entry.ended_at) return NextResponse.json({ error: 'Stop the timer first' }, { status: 409 });
+    if (!entry.ended_at) return NextResponse.json({ error: 'Clock out first' }, { status: 409 });
     const m = Math.round(parseFloat(body.minutes));
     if (!(m > 0 && m <= 1440)) return NextResponse.json({ error: 'Time must be between 1 minute and 24 hours' }, { status: 400 });
     update.minutes = m;

@@ -11,6 +11,7 @@ import { formatDate, calculateAge, getPriorityColor, getPriorityBadge, getStatus
 import { getClientType, CLIENT_STYLES } from '@/lib/clientType';
 import { extractPriorityCode } from '@/lib/priorityCodes';
 import { parseDate } from '@/lib/dates';
+import { siteAddress } from '@/lib/woAddress';
 
 // Tech filter options (mirror of pcs-mobile/src/lib/workOrderFilters.ts)
 const STATUS_OPTS = [
@@ -799,6 +800,9 @@ export default function WorkOrdersList({
                 )}
                 
                 <h3 className="font-semibold mb-1">{wo.building}</h3>
+                {siteAddress(wo) && (
+                  <p className="text-xs text-gray-500 mb-1">📍 {siteAddress(wo)}</p>
+                )}
                 <p className="text-sm text-gray-400 mb-2 line-clamp-2">{wo.work_order_description}</p>
                 
                 <div className="flex flex-wrap justify-between items-center text-xs text-gray-500 gap-1">

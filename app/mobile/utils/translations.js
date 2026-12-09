@@ -28,6 +28,8 @@ export const translations = {
     // Work Order Detail
     workOrderDetails: 'Work Order Details',
     building: 'Building',
+    address: 'Address',
+    openInMaps: 'Open in Maps',
     requestor: 'Requestor',
     description: 'Description',
     dateEntered: 'Date Entered',
@@ -195,6 +197,8 @@ export const translations = {
     // Work Order Detail
     workOrderDetails: 'Detalles de la Orden de Trabajo',
     building: 'Edificio',
+    address: 'Dirección',
+    openInMaps: 'Abrir en Maps',
     requestor: 'Solicitante',
     description: 'Descripción',
     dateEntered: 'Fecha de Entrada',

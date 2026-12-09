@@ -17,6 +17,7 @@ import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { calculateExistingCosts } from '../services/quoteService';
 import { getClientType, CLIENT_STYLES } from '@/lib/clientType';
 import { apiFetch } from '@/lib/apiClient';
+import { siteAddress, mapsUrl } from '@/lib/woAddress';
 
 // Map missing_data item -> DOM id of the matching section in this view.
 // Used by the clickable badges in the missing-data banner to scroll the tech
@@ -175,6 +176,7 @@ export default function WorkOrderDetail({
   const wo = workOrder || {};
   const woNumber = wo.wo_number || t('unknown');
   const building = wo.building || t('unknown');
+  const address = siteAddress(wo);   // from the import's 'Address:' log line — no column exists
   const description = wo.work_order_description || t('na');
   const status = wo.status || 'assigned';
   const nte = wo.nte || 0;
@@ -377,6 +379,11 @@ export default function WorkOrderDetail({
                 <div class="info-label">${t('building')}</div>
                 <div class="info-value">${building}</div>
               </div>
+              ${address ? `
+              <div class="info-item">
+                <div class="info-label">${t('address')}</div>
+                <div class="info-value">${address.replace(/</g, '&lt;')}</div>
+              </div>` : ''}
               <div class="info-item">
                 <div class="info-label">${t('requestor')}</div>
                 <div class="info-value">${requestor}</div>
@@ -806,6 +813,20 @@ export default function WorkOrderDetail({
                 <span className="text-gray-400">{t('building')}:</span>
                 <p className="font-semibold">{building}</p>
               </div>
+              {address && (
+                <div>
+                  <span className="text-gray-400">{t('address')}:</span>
+                  <a
+                    href={mapsUrl(address)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block font-semibold text-blue-400 underline"
+                    title={t('openInMaps')}
+                  >
+                    📍 {address}
+                  </a>
+                </div>
+              )}
               <div>
                 <span className="text-gray-400">{t('requestor')}:</span>
                 <p className="font-semibold">{requestor}</p>

@@ -58,7 +58,7 @@ export default function DraftEditor({ invoice, items, suggestions = [], profile,
       await onSaved?.();
       setOpen(false);
     } catch (e) {
-      setError(e.message || t('Could not save'));
+      setError(e.message ? t(e.message) : t('Could not save'));
     } finally {
       setSaving(false);
     }
@@ -68,10 +68,15 @@ export default function DraftEditor({ invoice, items, suggestions = [], profile,
     return (
       <div className="no-print" style={{ ...box, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
         <div>
-          <p style={{ fontWeight: 'bold', margin: 0 }}>{t('✏️ Edit draft')}</p>
+          <p style={{ fontWeight: 'bold', margin: 0 }}>{invoice.status === 'draft' ? t('✏️ Edit draft') : t('✏️ Edit invoice')}</p>
           <p style={{ color: '#6B7A73', fontSize: '13px', margin: '4px 0 0' }}>
             {t(isEmf ? 'Add admin hours, hotel, extra material, or reload hours from the log.' : 'Add admin hours, hotel, extra material.')}
           </p>
+          {invoice.status !== 'draft' && (
+            <p style={{ color: '#8A4B08', fontSize: '13px', margin: '4px 0 0', fontWeight: 600 }}>
+              {t('Already sent — after saving, press "Send again" so the recipient gets the new version.')}
+            </p>
+          )}
         </div>
         <button onClick={() => setOpen(true)} style={btn('#13201B')}>{t('Edit')}</button>
       </div>

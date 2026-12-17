@@ -12,7 +12,8 @@
 //          submit = mail the PDF to the addressee (EMF or other client), then sent
 //          sent   = mark sent without mailing (sent some other way)
 // DELETE → removes an invoice and its lines
-//          (contractor: only draft, or one EMF rejected; staff: any)
+//          (contractor: see lib/subInvoiceDeletable — draft, rejected or
+//          sent; not paid and not once EMF accepted/paid it; staff: any)
 // status (draft/sent/paid) is the subcontractor's own; EMF's review and
 // payment live in emf_* columns (PATCH /api/admin/subcontractor-invoices/[id]).
 // -----------------------------------------------------------------------------
@@ -22,6 +23,7 @@ import { loadSubInvoiceForPdf } from '@/lib/subInvoicePdf';
 import { mailSubInvoice } from '@/lib/subInvoiceMail';
 import { invoiceRecipient } from '@/lib/invoiceRecipient';
 import { updateDraftInvoice, recentCustomLines, copyAsCorrection } from '@/lib/subInvoiceCreate';
+import { subInvoiceDeletable } from '@/lib/subInvoiceDeletable';
 import { paymentsFor, addPayment, deletePayment, markFullyPaid, undoPaid } from '@/lib/contractorPayments';
 
 export const runtime = 'nodejs';
@@ -62,7 +64,7 @@ export async function PATCH(request, { params }) {
   let body;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request' }, { status: 400 }); }
   if (body.action === 'edit') {
-    if (!auth.principal.contractor) return NextResponse.json({ error: 'Only the subcontractor edits his draft' }, { status: 403 });
+    if (!auth.principal.contractor) return NextResponse.json({ error: 'Only the subcontractor edits his invoice' }, { status: 403 });
     const result = await updateDraftInvoice(serviceClient(), invoice, auth.principal.contractor, body);
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status || 500 });
     return NextResponse.json({ invoice: result.invoice });
@@ -141,8 +143,9 @@ export async function DELETE(request, { params }) {
   const invoice = await load(id);
   if (!invoice) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
   if (!ownsUser(auth, invoice.user_id)) return denyNotOwner().response;
-  if (auth.principal.contractor && invoice.status !== 'draft' && invoice.emf_review_status !== 'rejected') {
-    return NextResponse.json({ error: `A ${invoice.status} invoice can't be deleted. Contact EMF.` }, { status: 409 });
+  if (auth.principal.contractor) {
+    const can = subInvoiceDeletable(invoice);
+    if (!can.ok) return NextResponse.json({ error: can.reason }, { status: 409 });
   }
 
   const supabase = serviceClient();

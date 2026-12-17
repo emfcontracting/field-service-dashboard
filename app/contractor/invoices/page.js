@@ -7,6 +7,8 @@ import { readContractorSession } from '@/lib/contractorSession';
 import { fmtDate, fmtDateTime, parseDate, dateKeyET } from '@/lib/dates';
 import { useRouter } from 'next/navigation';
 import { contractorApi } from '@/lib/contractorClient';
+import { invoiceRecipient } from '@/lib/invoiceRecipient';
+import { subInvoiceDeletable } from '@/lib/subInvoiceDeletable';
 import Link from 'next/link';
 
 
@@ -48,7 +50,11 @@ export default function ContractorInvoices() {
   }
 
   async function deleteInvoice(invoiceId, invoiceNumber) {
-    if (!confirm(t('Are you sure you want to delete invoice {inv}? This cannot be undone.', { inv: invoiceNumber }))) {
+    const inv = invoices.find(i => i.invoice_id === invoiceId);
+    const sentNote = inv && inv.status === 'sent' && inv.emf_review_status !== 'rejected'
+      ? '\n\n' + t('This invoice was already sent to {name}. They still have the PDF — let them know it is cancelled.', { name: invoiceRecipient(inv).name })
+      : '';
+    if (!confirm(t('Are you sure you want to delete invoice {inv}? This cannot be undone.', { inv: invoiceNumber }) + sentNote)) {
       return;
     }
 
@@ -61,7 +67,7 @@ export default function ContractorInvoices() {
       setInvoices(invoices.filter(inv => inv.invoice_id !== invoiceId));
     } catch (error) {
       console.error('Error deleting invoice:', error);
-      alert(error.message || t('Failed to delete invoice'));
+      alert(error.message ? t(error.message) : t('Failed to delete invoice'));
     } finally {
       setDeleting(null);
     }
@@ -179,7 +185,7 @@ export default function ContractorInvoices() {
                   <div className="flex items-center gap-2">
                     <StatusPill invoice={invoice} />
                     
-                    {(invoice.status === 'draft' || invoice.emf_review_status === 'rejected') && (
+                    {subInvoiceDeletable(invoice).ok && (
                     <button
                       onClick={() => deleteInvoice(invoice.invoice_id, invoice.invoice_number)}
                       disabled={deleting === invoice.invoice_id}

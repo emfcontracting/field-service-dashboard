@@ -13,6 +13,7 @@ import { contractorApi } from '@/lib/contractorClient';
 import { EmfReviewPanel } from '../../components/EmfReview';
 import PaymentsPanel from '../../components/PaymentsPanel';
 import { invoiceRecipient } from '@/lib/invoiceRecipient';
+import { subInvoiceDeletable, subInvoiceEditable } from '@/lib/subInvoiceDeletable';
 
 // Helper function to format date without timezone shift
 function formatDateLocal(dateString) {
@@ -186,7 +187,10 @@ export default function ViewInvoice() {
   }
 
   async function deleteInvoice() {
-    if (!confirm(t('Are you sure you want to delete this invoice? This cannot be undone.'))) {
+    const sentNote = invoice.status === 'sent' && invoice.emf_review_status !== 'rejected'
+      ? '\n\n' + t('This invoice was already sent to {name}. They still have the PDF — let them know it is cancelled.', { name: invoiceRecipient(invoice).name })
+      : '';
+    if (!confirm(t('Are you sure you want to delete this invoice? This cannot be undone.') + sentNote)) {
       return;
     }
 
@@ -196,7 +200,7 @@ export default function ViewInvoice() {
       router.push('/contractor/invoices');
     } catch (error) {
       console.error('Error deleting invoice:', error);
-      setMessage({ type: 'error', text: error.message || t('Failed to delete invoice') });
+      setMessage({ type: 'error', text: error.message ? t(error.message) : t('Failed to delete invoice') });
     }
   }
 
@@ -324,8 +328,8 @@ export default function ViewInvoice() {
               </button>
             )}
 
-            {/* EMF rejected a sent/paid invoice: the sub may delete and redo it */}
-            {invoice.status !== 'draft' && invoice.emf_review_status === 'rejected' && (
+            {/* Sent (not yet accepted/paid by EMF) or rejected: the sub may delete it */}
+            {invoice.status !== 'draft' && subInvoiceDeletable(invoice).ok && (
               <button
                 onClick={deleteInvoice}
                 style={{ padding: '10px 16px', backgroundColor: '#E5484D', borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: 'pointer' }}
@@ -342,6 +346,17 @@ export default function ViewInvoice() {
                 title={invoice.last_reminder_at ? t('Last reminder {date} ({n} sent)', { date: new Date(invoice.last_reminder_at).toLocaleDateString('en-US', { timeZone: 'America/New_York' }), n: invoice.reminder_count || 1 }) : ''}
               >
                 {t('🔔 Payment reminder')}{invoice.reminder_count ? ` (${invoice.reminder_count})` : ''}
+              </button>
+            )}
+
+            {/* Sent and still changeable: e-mail the (corrected) invoice again */}
+            {invoice.status === 'sent' && subInvoiceEditable(invoice).ok && invoiceRecipient(invoice).email && (
+              <button
+                onClick={sendInvoice}
+                disabled={sending}
+                style={{ padding: '10px 16px', backgroundColor: 'rgba(255,255,255,.14)', borderRadius: '12px', fontSize: '14px', fontWeight: 'bold', color: 'white', border: 'none', cursor: sending ? 'wait' : 'pointer' }}
+              >
+                {sending ? t('⏳ Sending...') : t('📧 Send again')}
               </button>
             )}
 
@@ -402,7 +417,7 @@ export default function ViewInvoice() {
         <EmfReviewPanel invoice={invoice} />
         <PaymentsPanel invoice={invoice} onChange={setInvoice} />
 
-        {invoice.status === 'draft' && (
+        {subInvoiceEditable(invoice).ok && (
           <DraftEditor
             key={invoice.updated_at || invoice.invoice_id}
             invoice={invoice}
@@ -414,7 +429,10 @@ export default function ViewInvoice() {
               setUser(next);
               saveContractorSession(next);
             }}
-            onSaved={async () => { await loadInvoice(invoice.invoice_id); setMessage({ type: 'success', text: t('Draft updated') }); }}
+            onSaved={async () => {
+              await loadInvoice(invoice.invoice_id);
+              setMessage({ type: 'success', text: invoice.status === 'draft' ? t('Draft updated') : t('Invoice updated — press "Send again" so {name} gets the new version', { name: invoiceRecipient(invoice).name }) });
+            }}
           />
         )}
 

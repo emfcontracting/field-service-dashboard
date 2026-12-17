@@ -31,6 +31,7 @@ import ActivityLogExportModal from './ActivityLogExportModal';
 import SendToCbreModal from './SendToCbreModal';
 import CbreConfirmations from './CbreConfirmations';
 import MessageTechModal from './MessageTechModal';
+import TimeLogSection from './TimeLogSection';
 import MarkDisputedModal from '@/app/components/MarkDisputedModal';
 import { DISPUTE_STATUS, isDisputeActive } from '@/lib/disputeStatus';
 import { canEditField, whyBlocked, ADMIN_ONLY_FIELDS } from '@/lib/woFieldPermissions';
@@ -2913,6 +2914,20 @@ const sendAssignmentNotifications = async () => {
               </div>
             )}
           </div>
+
+          {/* Check-in / check-out sessions — the rows the technician app shows.
+              Editing here also rewrites the matching activity-log line. Hours
+              (daily_hours_log) are deliberately untouched: entered separately. */}
+          <TimeLogSection
+            woId={selectedWO.wo_id}
+            supabase={supabase}
+            users={users || []}
+            canEdit={isAdmin || currentUser?.role === 'office_staff'}
+            onChanged={async () => {
+              const { data } = await supabase.from('work_orders').select('time_in, time_out, comments').eq('wo_id', selectedWO.wo_id).single();
+              if (data) setSelectedWO((prev) => ({ ...prev, ...data }));
+            }}
+          />
 
           {/* NTE INCREASES SECTION - Compact */}
           <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-xl p-3 md:p-4">

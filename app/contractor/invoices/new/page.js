@@ -447,8 +447,8 @@ export default function CreateInvoice() {
                           <div className="font-medium">{entry.work_order?.wo_number || 'N/A'}</div>
                           <div className="text-xs text-gray-500 truncate max-w-[150px]">{entry.work_order?.building}</div>
                         </td>
-                        <td className="py-2 text-right">{parseFloat(entry.hours_regular || 0).toFixed(1)}</td>
-                        <td className="py-2 text-right">{parseFloat(entry.hours_overtime || 0).toFixed(1)}</td>
+                        <td className="py-2 text-right">{parseFloat(entry.hours_regular || 0).toFixed(2)}</td>
+                        <td className="py-2 text-right">{parseFloat(entry.hours_overtime || 0).toFixed(2)}</td>
                         <td className="py-2 text-right">{parseFloat(entry.miles || 0).toFixed(0)}</td>
                         <td className="py-2 text-right">
                           {techMaterial > 0 ? (
@@ -466,8 +466,8 @@ export default function CreateInvoice() {
                   <tr className="font-bold">
                     <td className="pt-3">{t('TOTALS')}</td>
                     <td className="pt-3"></td>
-                    <td className="pt-3 text-right">{totalRegularHours.toFixed(1)}</td>
-                    <td className="pt-3 text-right">{totalOTHours.toFixed(1)}</td>
+                    <td className="pt-3 text-right">{totalRegularHours.toFixed(2)}</td>
+                    <td className="pt-3 text-right">{totalOTHours.toFixed(2)}</td>
                     <td className="pt-3 text-right">{totalMiles.toFixed(0)}</td>
                     <td className="pt-3 text-right text-orange-400">
                       {totalTechMaterial > 0 ? `$${totalTechMaterial.toFixed(2)}` : '-'}
@@ -520,11 +520,11 @@ export default function CreateInvoice() {
             {clientType === 'emf' && (
               <>
                 <div className="flex justify-between">
-                  <span className="text-gray-400">{t('Regular Hours')} ({totalRegularHours.toFixed(1)}h × ${rates.hourly})</span>
+                  <span className="text-gray-400">{t('Regular Hours')} ({totalRegularHours.toFixed(2)}h × ${rates.hourly})</span>
                   <span>${(totalRegularHours * rates.hourly).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-400">{t('OT Hours')} ({totalOTHours.toFixed(1)}h × ${rates.ot})</span>
+                  <span className="text-gray-400">{t('OT Hours')} ({totalOTHours.toFixed(2)}h × ${rates.ot})</span>
                   <span>${(totalOTHours * rates.ot).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">

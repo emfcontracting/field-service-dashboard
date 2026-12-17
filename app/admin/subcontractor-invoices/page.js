@@ -537,12 +537,12 @@ export default function SubcontractorInvoiceReview() {
                       <tbody>
                         <tr className={discrepancies.regularHours ? 'bg-red-900/20' : ''}>
                           <td className="py-3">Regular Hours</td>
-                          <td className="text-right font-mono">{invoiceTotals.regularHours.toFixed(1)}h</td>
-                          <td className="text-right font-mono">{emfTotals.regularHours.toFixed(1)}h</td>
+                          <td className="text-right font-mono">{invoiceTotals.regularHours.toFixed(2)}h</td>
+                          <td className="text-right font-mono">{emfTotals.regularHours.toFixed(2)}h</td>
                           <td className={`text-right font-mono ${
                             discrepancies.regularHours ? 'text-red-400 font-bold' : 'text-green-400'
                           }`}>
-                            {(invoiceTotals.regularHours - emfTotals.regularHours).toFixed(1)}h
+                            {(invoiceTotals.regularHours - emfTotals.regularHours).toFixed(2)}h
                           </td>
                           <td className="text-center">
                             {discrepancies.regularHours ? '❌' : '✅'}
@@ -550,12 +550,12 @@ export default function SubcontractorInvoiceReview() {
                         </tr>
                         <tr className={discrepancies.otHours ? 'bg-red-900/20' : ''}>
                           <td className="py-3">OT Hours</td>
-                          <td className="text-right font-mono">{invoiceTotals.otHours.toFixed(1)}h</td>
-                          <td className="text-right font-mono">{emfTotals.otHours.toFixed(1)}h</td>
+                          <td className="text-right font-mono">{invoiceTotals.otHours.toFixed(2)}h</td>
+                          <td className="text-right font-mono">{emfTotals.otHours.toFixed(2)}h</td>
                           <td className={`text-right font-mono ${
                             discrepancies.otHours ? 'text-red-400 font-bold' : 'text-green-400'
                           }`}>
-                            {(invoiceTotals.otHours - emfTotals.otHours).toFixed(1)}h
+                            {(invoiceTotals.otHours - emfTotals.otHours).toFixed(2)}h
                           </td>
                           <td className="text-center">
                             {discrepancies.otHours ? '❌' : '✅'}
@@ -609,7 +609,7 @@ export default function SubcontractorInvoiceReview() {
                                 ? `${parseFloat(item.quantity).toFixed(0)} mi`
                                 : item.item_type === 'material'
                                   ? `$${parseFloat(item.amount).toFixed(2)}`
-                                  : `${parseFloat(item.quantity).toFixed(1)}h`
+                                  : `${parseFloat(item.quantity).toFixed(2)}h`
                               }
                             </span>
                           </div>
@@ -630,7 +630,7 @@ export default function SubcontractorInvoiceReview() {
                               {formatDateLocal(entry.work_date)}
                             </span>
                             <span className="font-mono">
-                              {parseFloat(entry.hours_regular || 0).toFixed(1)}h + {parseFloat(entry.hours_overtime || 0).toFixed(1)}h OT
+                              {parseFloat(entry.hours_regular || 0).toFixed(2)}h + {parseFloat(entry.hours_overtime || 0).toFixed(2)}h OT
                             </span>
                           </div>
                           <div className="flex justify-between">

@@ -152,8 +152,8 @@ export default function TaxReport() {
     
     csv += 'SUMMARY\n';
     csv += 'Category,Quantity,Amount\n';
-    csv += `Labor (Regular Hours),${summary.totalRegularHours.toFixed(1)} hrs,$${summary.totalLaborAmount.toFixed(2)}\n`;
-    csv += `Labor (OT Hours),${summary.totalOTHours.toFixed(1)} hrs,(included above)\n`;
+    csv += `Labor (Regular Hours),${summary.totalRegularHours.toFixed(2)} hrs,$${summary.totalLaborAmount.toFixed(2)}\n`;
+    csv += `Labor (OT Hours),${summary.totalOTHours.toFixed(2)} hrs,(included above)\n`;
     csv += `Mileage,${summary.totalMiles.toFixed(0)} miles,$${summary.totalMileageAmount.toFixed(2)}\n`;
     csv += `Material Reimbursement,,$${summary.totalMaterialAmount.toFixed(2)}\n`;
     csv += `Hotel/Lodging,,$${summary.totalHotelAmount.toFixed(2)}\n`;
@@ -316,7 +316,7 @@ export default function TaxReport() {
                 <div style={{ backgroundColor: '#f3f4f6', borderRadius: '8px', padding: '16px' }}>
                   <p style={{ fontSize: '12px', color: '#6b7280', textTransform: 'uppercase', fontWeight: 'bold', marginBottom: '4px' }}>{t('Labor Income')}</p>
                   <p style={{ fontSize: '28px', fontWeight: 'bold', color: '#2563eb', margin: 0 }}>${summary?.totalLaborAmount.toFixed(2)}</p>
-                  <p style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>{summary?.totalRegularHours.toFixed(1)}h reg + {summary?.totalOTHours.toFixed(1)}h OT</p>
+                  <p style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>{summary?.totalRegularHours.toFixed(2)}h reg + {summary?.totalOTHours.toFixed(2)}h OT</p>
                 </div>
                 <div style={{ backgroundColor: '#f3f4f6', borderRadius: '8px', padding: '16px' }}>
                   <p style={{ fontSize: '12px', color: '#6b7280', textTransform: 'uppercase', fontWeight: 'bold', marginBottom: '4px' }}>{t('Mileage Reimbursement')}</p>
@@ -340,13 +340,13 @@ export default function TaxReport() {
                 <tbody>
                   <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
                     <td style={{ padding: '12px' }}>💼 <strong>Labor (Regular Hours)</strong></td>
-                    <td style={{ padding: '12px', textAlign: 'right' }}>{summary?.totalRegularHours.toFixed(1)} hrs</td>
+                    <td style={{ padding: '12px', textAlign: 'right' }}>{summary?.totalRegularHours.toFixed(2)} hrs</td>
                     <td style={{ padding: '12px', textAlign: 'right', fontWeight: '500' }}>${summary?.totalLaborAmount.toFixed(2)}</td>
                     <td style={{ padding: '12px', textAlign: 'right', color: '#6b7280' }}>{((summary?.totalLaborAmount / summary?.grandTotal) * 100).toFixed(1)}%</td>
                   </tr>
                   <tr style={{ borderBottom: '1px solid #f3f4f6', backgroundColor: '#f9fafb' }}>
                     <td style={{ padding: '12px', paddingLeft: '32px', color: '#6b7280' }}>{t('↳ Overtime Hours')}</td>
-                    <td style={{ padding: '12px', textAlign: 'right', color: '#6b7280' }}>{summary?.totalOTHours.toFixed(1)} hrs</td>
+                    <td style={{ padding: '12px', textAlign: 'right', color: '#6b7280' }}>{summary?.totalOTHours.toFixed(2)} hrs</td>
                     <td style={{ padding: '12px', textAlign: 'right', color: '#6b7280' }}>(included above)</td>
                     <td style={{ padding: '12px', textAlign: 'right', color: '#6b7280' }}>-</td>
                   </tr>
@@ -421,7 +421,7 @@ export default function TaxReport() {
                         {fmtDateShort(inv.period_start)} - {fmtDateShort(inv.period_end)}
                       </td>
                       <td style={{ padding: '10px', textAlign: 'right' }}>
-                        {(parseFloat(inv.total_regular_hours || 0) + parseFloat(inv.total_ot_hours || 0)).toFixed(1)}
+                        {(parseFloat(inv.total_regular_hours || 0) + parseFloat(inv.total_ot_hours || 0)).toFixed(2)}
                       </td>
                       <td style={{ padding: '10px', textAlign: 'right' }}>{parseFloat(inv.total_miles || 0).toFixed(0)}</td>
                       <td style={{ padding: '10px', textAlign: 'right', fontWeight: '500' }}>${parseFloat(inv.grand_total || 0).toFixed(2)}</td>

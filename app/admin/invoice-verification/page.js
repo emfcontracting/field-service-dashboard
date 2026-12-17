@@ -771,22 +771,22 @@ export default function InvoiceVerification() {
                       <tbody>
                         <tr className={Math.abs(diff.regularHours) > 0.1 ? 'bg-red-900/20' : ''}>
                           <td className="py-3">Regular Hours</td>
-                          <td className="text-right font-mono">{claimed.regularHours.toFixed(1)}h</td>
-                          <td className="text-right font-mono">{emfTotals.regularHours.toFixed(1)}h</td>
+                          <td className="text-right font-mono">{claimed.regularHours.toFixed(2)}h</td>
+                          <td className="text-right font-mono">{emfTotals.regularHours.toFixed(2)}h</td>
                           <td className={`text-right font-mono font-bold ${
                             Math.abs(diff.regularHours) > 0.1 ? 'text-red-400' : 'text-green-400'
                           }`}>
-                            {diff.regularHours >= 0 ? '+' : ''}{diff.regularHours.toFixed(1)}h
+                            {diff.regularHours >= 0 ? '+' : ''}{diff.regularHours.toFixed(2)}h
                           </td>
                         </tr>
                         <tr className={Math.abs(diff.otHours) > 0.1 ? 'bg-red-900/20' : ''}>
                           <td className="py-3">OT Hours</td>
-                          <td className="text-right font-mono">{claimed.otHours.toFixed(1)}h</td>
-                          <td className="text-right font-mono">{emfTotals.otHours.toFixed(1)}h</td>
+                          <td className="text-right font-mono">{claimed.otHours.toFixed(2)}h</td>
+                          <td className="text-right font-mono">{emfTotals.otHours.toFixed(2)}h</td>
                           <td className={`text-right font-mono font-bold ${
                             Math.abs(diff.otHours) > 0.1 ? 'text-red-400' : 'text-green-400'
                           }`}>
-                            {diff.otHours >= 0 ? '+' : ''}{diff.otHours.toFixed(1)}h
+                            {diff.otHours >= 0 ? '+' : ''}{diff.otHours.toFixed(2)}h
                           </td>
                         </tr>
                         <tr className={Math.abs(diff.miles) > 0.5 ? 'bg-red-900/20' : ''}>

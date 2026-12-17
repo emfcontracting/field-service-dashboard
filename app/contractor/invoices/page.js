@@ -202,7 +202,7 @@ export default function ContractorInvoices() {
                   <div>
                     <p className="text-gray-500">{t('Hours')}</p>
                     <p className="font-medium">
-                      {(parseFloat(invoice.total_regular_hours || 0) + parseFloat(invoice.total_ot_hours || 0)).toFixed(1)}h
+                      {(parseFloat(invoice.total_regular_hours || 0) + parseFloat(invoice.total_ot_hours || 0)).toFixed(2)}h
                     </p>
                   </div>
                   <div>

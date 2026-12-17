@@ -402,7 +402,7 @@ export default function ContractorDashboard() {
           <div className="grid grid-cols-3 gap-3">
             <div className="p-4" style={card}>
               <p style={{ fontSize: 12, color: '#6B7A73', fontWeight: 700 }}>{t('Last Week')}</p>
-              <p style={{ fontSize: 20, fontWeight: 800, color: '#13201B' }}>{stats.currentPeriodHours.toFixed(1)}h</p>
+              <p style={{ fontSize: 20, fontWeight: 800, color: '#13201B' }}>{stats.currentPeriodHours.toFixed(2)}h</p>
               <p style={{ fontSize: 12, color: '#6B7A73' }}>{stats.currentPeriodMiles.toFixed(0)} mi</p>
             </div>
             <div className="p-4" style={card}>

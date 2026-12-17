@@ -547,7 +547,7 @@ export default function ViewInvoice() {
                       <tr key={idx} style={{ borderBottom: '1px solid #f3f4f6' }}>
                         <td style={{ padding: '8px 0' }}>{item.work_date ? formatDateLocal(item.work_date) : '-'}</td>
                         <td style={{ padding: '8px 0' }}>{item.description}</td>
-                        <td style={{ padding: '8px 0', textAlign: 'right' }}>{parseFloat(item.quantity || 0).toFixed(1)}</td>
+                        <td style={{ padding: '8px 0', textAlign: 'right' }}>{parseFloat(item.quantity || 0).toFixed(2)}</td>
                         <td style={{ padding: '8px 0', textAlign: 'right' }}>${parseFloat(item.rate || 0).toFixed(2)}</td>
                         <td style={{ padding: '8px 0', textAlign: 'right', fontWeight: '500' }}>${parseFloat(item.amount || 0).toFixed(2)}</td>
                       </tr>
@@ -628,7 +628,7 @@ export default function ViewInvoice() {
                     {customItems.map((item, idx) => (
                       <tr key={idx} style={{ borderBottom: '1px solid #f3f4f6' }}>
                         <td style={{ padding: '8px 0' }}>{item.description}</td>
-                        <td style={{ padding: '8px 0', textAlign: 'right' }}>{parseFloat(item.quantity || 0).toFixed(1)}</td>
+                        <td style={{ padding: '8px 0', textAlign: 'right' }}>{parseFloat(item.quantity || 0).toFixed(2)}</td>
                         <td style={{ padding: '8px 0', textAlign: 'right' }}>${parseFloat(item.rate || 0).toFixed(2)}</td>
                         <td style={{ padding: '8px 0', textAlign: 'right', fontWeight: '500' }}>${parseFloat(item.amount || 0).toFixed(2)}</td>
                       </tr>
@@ -641,7 +641,7 @@ export default function ViewInvoice() {
             {/* Totals */}
             <div style={{ backgroundColor: '#f9fafb', borderRadius: '8px', padding: '16px', marginTop: '24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '8px' }}>
-                <span style={{ color: '#4b5563' }}>Labor ({parseFloat(invoice.total_regular_hours || 0).toFixed(1)}h reg + {parseFloat(invoice.total_ot_hours || 0).toFixed(1)}h OT)</span>
+                <span style={{ color: '#4b5563' }}>Labor ({parseFloat(invoice.total_regular_hours || 0).toFixed(2)}h reg + {parseFloat(invoice.total_ot_hours || 0).toFixed(2)}h OT)</span>
                 <span>${parseFloat(invoice.total_hours_amount || 0).toFixed(2)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '8px' }}>

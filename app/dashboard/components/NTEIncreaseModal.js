@@ -6,7 +6,8 @@
 
 import { useState, useEffect } from 'react';
 import { getCurrentNteCeiling, markSubmittedToCBRE } from '../../mobile/services/quoteService';
-import { RATES, calcBillable, calcEstimate } from '@/lib/billing';
+import { RATES, calcBillable, calcEstimate, sumQuoteExtraLines } from '@/lib/billing';
+import { loadExtraCosts } from '@/lib/extraCosts';
 import { billableComments } from '@/lib/commentsSplit';
 
 // Rates and formula: lib/billing.js (RATES.RT / OT / MILEAGE / MARKUP / ADMIN_HOURS).
@@ -43,6 +44,10 @@ export default function NTEIncreaseModal({
     trailer_base: 0,
     notes: ''
   });
+  // Free extra lines on the estimate: [{ description, amount }] — amount is what
+  // we bill (markup already inside). For external costs a quote has to carry
+  // (shop fabrication, subcontractor, rental quotes) — PJ3363988, 17 Dec 2026.
+  const [extraLines, setExtraLines] = useState([]);
 
   // Reconciliation mode: editable actual final cost breakdown
   // Pre-filled from currentCosts when entering reconciliation mode
@@ -117,6 +122,7 @@ export default function NTEIncreaseModal({
         trailer_base: existingQuote.trailer_cost || 0,
         notes: existingQuote.notes || ''
       });
+      setExtraLines(Array.isArray(existingQuote.extra_costs) ? existingQuote.extra_costs.map((l) => ({ description: l.description || '', amount: l.amount ?? '' })) : []);
     }
   }, [existingQuote, editMode]);
 
@@ -186,13 +192,17 @@ export default function NTEIncreaseModal({
         });
       }
 
+      // 4. External costs already paid (shop, subs, rentals) — work_order_extra_costs
+      const extras = await loadExtraCosts(supabase, workOrder.wo_id).catch(() => []);
+
       // lib/billing — same formula as the invoice (admin hours per client policy).
-      const c = calcBillable(workOrder, { assignments: teamMembers || [], dailyLogs: dailyLogs || [] });
+      const c = calcBillable(workOrder, { assignments: teamMembers || [], dailyLogs: dailyLogs || [], extras });
       setCurrentCosts({
         totalRT: c.hours.rt, totalOT: c.hours.ot, totalMiles: c.hours.miles,
         labor: c.labor.total, materials: c.materials.total, equipment: c.equipment.total, rental: c.rental.total,
         trailer: c.trailer.total, mileage: c.mileage, admin: c.labor.admin, total: c.total,
-        emfMaterialBase: c.materials.emf, techMaterialBase: c.materials.tech
+        emfMaterialBase: c.materials.emf, techMaterialBase: c.materials.tech,
+        extrasBilled: c.extras.total, extrasCost: c.extras.costAll, extrasItems: c.extras.items,
       });
     } catch (err) {
       console.error('Error calculating current costs:', err);
@@ -208,9 +218,9 @@ export default function NTEIncreaseModal({
     const c = calcEstimate({ ...workOrder, include_admin_hours: false }, {
       techs: formData.estimated_techs, rtHours: formData.hours_regular, otHours: formData.hours_overtime,
       miles: formData.miles, materials: formData.materials_base, equipment: formData.equipment_base,
-      rental: formData.rental_base, trailer: formData.trailer_base,
+      rental: formData.rental_base, trailer: formData.trailer_base, extraLines,
     });
-    return { labor: c.labor.rt + c.labor.ot, materials: c.materials.total, equipment: c.equipment.total, rental: c.rental.total, trailer: c.trailer.total, mileage: c.mileage, total: c.total };
+    return { labor: c.labor.rt + c.labor.ot, materials: c.materials.total, equipment: c.equipment.total, rental: c.rental.total, trailer: c.trailer.total, mileage: c.mileage, extras: c.extras.total, total: c.total };
   };
 
   // RECONCILIATION totals (final actual costs, with markup + the client's admin hours)
@@ -367,6 +377,8 @@ Final Cost Breakdown:
           rental_with_markup: additional.rental,
           trailer_with_markup: additional.trailer,
           mileage_total: additional.mileage,
+          extra_costs: extraLines.filter((l) => (parseFloat(l.amount) || 0) > 0).map((l) => ({ description: (l.description || '').trim() || 'Additional cost', amount: Math.round(parseFloat(l.amount) * 100) / 100 })),
+          extra_costs_total: Math.round(sumQuoteExtraLines(extraLines) * 100) / 100,
           grand_total: additional.total,
           current_costs_snapshot: currentCosts.total,
           new_nte_amount: projectedTotal,
@@ -719,6 +731,12 @@ Final Cost Breakdown:
                   <span>Mileage ({currentCosts.totalMiles.toFixed(1)} mi × $1.00)</span>
                   <span className="font-semibold">${currentCosts.mileage.toFixed(2)}</span>
                 </div>
+                {(currentCosts.extrasBilled || 0) > 0 && (
+                  <div className="flex justify-between text-amber-300">
+                    <span>External costs ({(currentCosts.extrasItems || []).length} item{(currentCosts.extrasItems || []).length === 1 ? '' : 's'}, with markup)</span>
+                    <span className="font-semibold">${currentCosts.extrasBilled.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="border-t border-blue-700 pt-2 mt-2 flex justify-between text-lg font-bold text-blue-300">
                   <span>CURRENT TOTAL:</span>
                   <span>${currentCosts.total.toFixed(2)}</span>
@@ -832,6 +850,32 @@ Final Cost Breakdown:
                   className="w-full bg-[#1e1e2e] text-white px-3 py-2 rounded-lg"
                 />
                 <p className="text-xs text-slate-400 mt-1">× $1.00/mi = ${(parseFloat(formData.miles) * 1.00).toFixed(2)}</p>
+              </div>
+
+              {/* Additional cost lines — anything the standard rows cannot hold:
+                  shop fabrication, subcontractor quote, equipment rental quote,
+                  transport. Amount = what we bill (markup already inside). */}
+              <div className="mb-3">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-sm text-slate-300">Additional cost lines <span className="text-xs text-slate-500">(external / fixed-price items, amount as billed)</span></label>
+                  <button type="button" onClick={() => setExtraLines([...extraLines, { description: '', amount: '' }])}
+                    className="text-xs bg-[#2d2d44] hover:bg-[#3d3d54] text-white px-2 py-1 rounded">+ Line</button>
+                </div>
+                {extraLines.map((l, i) => (
+                  <div key={i} className="flex gap-2 mb-1">
+                    <input value={l.description} placeholder="e.g. Fabrication of 2 x SOR-01 tables (shop)"
+                      onChange={(e) => setExtraLines(extraLines.map((x, j) => j === i ? { ...x, description: e.target.value } : x))}
+                      className="flex-1 bg-[#1e1e2e] text-white px-3 py-2 rounded-lg text-sm" />
+                    <input type="number" step="0.01" min="0" value={l.amount} placeholder="0.00"
+                      onChange={(e) => setExtraLines(extraLines.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))}
+                      className="w-32 bg-[#1e1e2e] text-white px-3 py-2 rounded-lg text-sm text-right" />
+                    <button type="button" onClick={() => setExtraLines(extraLines.filter((_, j) => j !== i))}
+                      className="bg-red-700 hover:bg-red-800 text-white px-2 rounded-lg text-sm">✕</button>
+                  </div>
+                ))}
+                {extraLines.length > 0 && (
+                  <p className="text-xs text-slate-400 mt-1">Additional lines total: ${additional.extras.toFixed(2)}</p>
+                )}
               </div>
 
               {/* Additional Work Total */}

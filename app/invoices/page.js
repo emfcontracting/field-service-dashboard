@@ -20,6 +20,7 @@ import InvoicesLegend from './InvoicesLegend';
 import { statusConfigFor } from '@/lib/invoiceStatus';
 import { fetchAll } from '@/lib/fetchAll';
 import { calcBillable, calcTotal, buildActualLineItems } from '@/lib/billing';
+import { loadExtraCosts } from '@/lib/extraCosts';
 import { fmtDate } from '@/lib/dates';
 import { invoiceBlocker, INVOICE_WO_SELECT } from '@/lib/invoiceReadiness';
 import { subInvoiceCoverage } from '@/lib/subInvoiceCoverage';
@@ -396,9 +397,10 @@ export default function InvoicingPage() {
     if (!wo) return;
     setGeneratingInvoice(true);
     try {
-      const [{ data: teams }, { data: daily }] = await Promise.all([
+      const [{ data: teams }, { data: daily }, extras] = await Promise.all([
         supabase.from('work_order_assignments').select('hours_regular, hours_overtime, miles').eq('wo_id', woId),
         supabase.from('daily_hours_log').select('hours_regular, hours_overtime, miles, tech_material_cost').eq('wo_id', woId),
+        loadExtraCosts(supabase, woId),
       ]);
 
       // Billing mode: does a fixed-price quote drive this invoice?
@@ -407,7 +409,7 @@ export default function InvoicingPage() {
       // Same formula as the generator, the table and the detail modal (lib/billing).
       const items = fixedQuotePrev
         ? buildFixedQuoteLineItems(fixedQuotePrev).map(it => ({ ...it, editable: true }))
-        : buildActualLineItems(calcBillable(wo, { assignments: teams || [], dailyLogs: daily || [] })).map(it => ({ ...it, editable: true }));
+        : buildActualLineItems(calcBillable(wo, { assignments: teams || [], dailyLogs: daily || [], extras })).map(it => ({ ...it, editable: true }));
 
       // If an invoice for this work order (or for the original it replaces) was
       // withdrawn earlier, its "work performed" text was written by hand — bring

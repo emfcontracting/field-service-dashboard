@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { getFixedQuoteForInvoice, buildFixedQuoteLineItems } from '@/app/mobile/services/quoteService';
 import { calcBillable, buildActualLineItems, round2 } from '@/lib/billing';
+import { loadExtraCosts } from '@/lib/extraCosts';
 import { billableComments } from '@/lib/commentsSplit';
 import { requireStaff } from '@/lib/serverAuth';
 import { isDisputeActive } from '@/lib/disputeStatus';
@@ -92,11 +93,12 @@ export async function POST(request) {
     // table, CBRE data entry and exports). Hours = legacy WO fields + team
     // assignments + daily_hours_log; admin hours per client policy.
     // ============================================================
-    const [{ data: teamAssignments }, { data: dailyLogs }] = await Promise.all([
+    const [{ data: teamAssignments }, { data: dailyLogs }, extras] = await Promise.all([
       supabase.from('work_order_assignments').select('hours_regular, hours_overtime, miles').eq('wo_id', wo_id),
       supabase.from('daily_hours_log').select('hours_regular, hours_overtime, miles, tech_material_cost').eq('wo_id', wo_id),
+      loadExtraCosts(supabase, wo_id),   // external costs (shop, subs, rentals) → their own invoice lines
     ]);
-    const calc = calcBillable(workOrder, { assignments: teamAssignments || [], dailyLogs: dailyLogs || [] });
+    const calc = calcBillable(workOrder, { assignments: teamAssignments || [], dailyLogs: dailyLogs || [], extras });
 
     // ── Billing mode: FIXED quote vs ACTUAL (T&M) ──
     // Fixed  -> line items come straight from the quote and sum to new_nte_amount.

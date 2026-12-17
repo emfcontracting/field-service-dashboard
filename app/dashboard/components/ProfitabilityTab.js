@@ -42,7 +42,7 @@ const StatCard = ({ label, value, sub, color = 'blue' }) => {
   );
 };
 
-export default function ProfitabilityTab({ workOrder, dailyHoursLog, dailyTotals }) {
+export default function ProfitabilityTab({ workOrder, dailyHoursLog, dailyTotals, extraCosts = [] }) {
   const [wages, setWages] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -88,7 +88,10 @@ export default function ProfitabilityTab({ workOrder, dailyHoursLog, dailyTotals
   const c = calcBillable(workOrder, { hours: {
     rt: h.rt + (dailyTotals?.totalRT || 0), ot: h.ot + (dailyTotals?.totalOT || 0),
     miles: h.miles + (dailyTotals?.totalMiles || 0), techMaterial: dailyTotals?.totalTechMaterial || 0,
-  } });
+  }, extras: extraCosts });
+  // External costs (work_order_extra_costs): our cost on the cost side, billed amount on the sell side
+  const extrasCost     = c.extras.costAll;
+  const extrasBillable = c.extras.total;
   const totalRT = c.hours.rt, totalOT = c.hours.ot, totalMiles = c.hours.miles;
   const laborBillable     = c.labor.total;
   const materialBase      = c.materials.base;
@@ -163,7 +166,7 @@ export default function ProfitabilityTab({ workOrder, dailyHoursLog, dailyTotals
   const hasDetailedData = laborCostDetailed.length > 0;
   const missingWages    = laborCostDetailed.filter(t => !t.hasWage);
 
-  const totalCostPrice = totalLaborCost + totalMileageCost + materialBase + equipmentBase + trailerBase + rentalBase;
+  const totalCostPrice = totalLaborCost + totalMileageCost + materialBase + equipmentBase + trailerBase + rentalBase + extrasCost;
   const totalProfit    = totalBillable - totalCostPrice;
   const margin         = pct(totalProfit, totalBillable);
 
@@ -312,6 +315,15 @@ export default function ProfitabilityTab({ workOrder, dailyHoursLog, dailyTotals
             costPrice={rentalBase}
             sellPrice={rentalBillable}
             profit={rentalBillable - rentalBase}
+          />
+        )}
+        {extrasCost > 0 && (
+          <Row
+            label={`External costs (${(extraCosts || []).length} item${(extraCosts || []).length === 1 ? '' : 's'}: shop, subs, rentals — own markup per item)`}
+            costPrice={extrasCost}
+            sellPrice={extrasBillable}
+            profit={extrasBillable - extrasCost}
+            highlight
           />
         )}
 

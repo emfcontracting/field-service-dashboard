@@ -32,6 +32,8 @@ import SendToCbreModal from './SendToCbreModal';
 import CbreConfirmations from './CbreConfirmations';
 import MessageTechModal from './MessageTechModal';
 import TimeLogSection from './TimeLogSection';
+import ExtraCostsSection from './ExtraCostsSection';
+import { loadExtraCosts } from '@/lib/extraCosts';
 import MarkDisputedModal from '@/app/components/MarkDisputedModal';
 import { DISPUTE_STATUS, isDisputeActive } from '@/lib/disputeStatus';
 import { canEditField, whyBlocked, ADMIN_ONLY_FIELDS } from '@/lib/woFieldPermissions';
@@ -200,6 +202,7 @@ export default function WorkOrderDetailModal({
   const [showInvoiceButton, setShowInvoiceButton] = useState(false);
   const [generatingInvoice, setGeneratingInvoice] = useState(false);
   const [dailyHoursLog, setDailyHoursLog] = useState([]);
+  const [extraCosts, setExtraCosts] = useState([]);   // work_order_extra_costs rows (lib/extraCosts)
   const [loadingHours, setLoadingHours] = useState(true);
   const [dailyTotals, setDailyTotals] = useState({ totalRT: 0, totalOT: 0, totalMiles: 0, totalTechMaterial: 0 });
   const [editingHours, setEditingHours] = useState({}); // Track editing state for each entry
@@ -251,6 +254,7 @@ export default function WorkOrderDetailModal({
     checkCanGenerateInvoice();
     loadDailyHoursLog();
     loadNteIncreases();
+    loadExtraCosts(supabase, selectedWO?.wo_id).then(setExtraCosts).catch((e) => console.error('extra costs:', e.message));
   }, [selectedWO?.wo_id, selectedWO?.acknowledged, selectedWO?.is_locked, selectedWO?.status]);
 
   const loadDailyHoursLog = async () => {
@@ -325,7 +329,8 @@ export default function WorkOrderDetailModal({
       const rentalWithMarkup = parseFloat(updatedQuote.rental_with_markup) || 0;
       const trailerWithMarkup = parseFloat(updatedQuote.trailer_with_markup) || 0;
       const mileageTotal = parseFloat(updatedQuote.mileage_total) || 0;
-      const lineItemsTotal = laborTotal + materialsWithMarkup + equipmentWithMarkup + rentalWithMarkup + trailerWithMarkup + mileageTotal;
+      const extraLinesTotal = parseFloat(updatedQuote.extra_costs_total) || 0;
+      const lineItemsTotal = laborTotal + materialsWithMarkup + equipmentWithMarkup + rentalWithMarkup + trailerWithMarkup + mileageTotal + extraLinesTotal;
 
       // For estimate mode: new_nte = snapshot + line items total
       // For reconciliation mode: grand_total IS the overage, new_nte stays as actual_final_total
@@ -421,7 +426,8 @@ export default function WorkOrderDetailModal({
     const rentalWithMarkup = parseFloat(quote.rental_with_markup) || 0;
     const trailerWithMarkup = parseFloat(quote.trailer_with_markup) || 0;
     const mileageTotal = parseFloat(quote.mileage_total) || 0;
-    let additionalTotal = laborTotal + materialsWithMarkup + equipmentWithMarkup + rentalWithMarkup + trailerWithMarkup + mileageTotal;
+    const extraLinesTotal = parseFloat(quote.extra_costs_total) || 0;
+    let additionalTotal = laborTotal + materialsWithMarkup + equipmentWithMarkup + rentalWithMarkup + trailerWithMarkup + mileageTotal + extraLinesTotal;
     
     let existingCostsTotal = 0;
     let existingBreakdown = { labor: 0, materials: 0, equipment: 0, rental: 0, trailer: 0, mileage: 0, admin: getEffectiveAdminHours(selectedWO) * RATES.RT };
@@ -446,7 +452,7 @@ export default function WorkOrderDetailModal({
           .eq('wo_id', selectedWO.wo_id);
         
         // lib/billing — same formula as the invoice preview/generator.
-        const c = calcBillable(selectedWO, { assignments: teamMembers || [], dailyLogs: dailyLogs || [] });
+        const c = calcBillable(selectedWO, { assignments: teamMembers || [], dailyLogs: dailyLogs || [], extras: extraCosts });
         existingBreakdown.labor = c.labor.rt + c.labor.ot;
         existingBreakdown.materials = c.materials.total;
         existingBreakdown.equipment = c.equipment.total;
@@ -746,6 +752,11 @@ export default function WorkOrderDetailModal({
             <span>Mileage</span>
             <span>${(parseFloat(quote.mileage_total) || 0).toFixed(2)}</span>
           </div>
+          ${(Array.isArray(quote.extra_costs) ? quote.extra_costs : []).map((l) => `
+          <div class="summary-row">
+            <span>${String(l.description || 'Additional cost').replace(/</g, '&lt;')}</span>
+            <span>${(parseFloat(l.amount) || 0).toFixed(2)}</span>
+          </div>`).join('')}
           <div class="summary-total">
             <div class="summary-row" style="border: none;">
               <span>ADDITIONAL WORK TOTAL</span>
@@ -1855,7 +1866,7 @@ const sendAssignmentNotifications = async () => {
     const totalMiles = legacyMiles + legacyTeamMiles + dailyTotals.totalMiles;
 
     // lib/billing — the one formula (admin hours per client policy).
-    const c = calcBillable(selectedWO, { hours: { rt: totalRT, ot: totalOT, miles: totalMiles, techMaterial: dailyTotals.totalTechMaterial } });
+    const c = calcBillable(selectedWO, { hours: { rt: totalRT, ot: totalOT, miles: totalMiles, techMaterial: dailyTotals.totalTechMaterial }, extras: extraCosts });
     const adminHours = c.adminHours;
     const laborCost = c.labor.total;
     const emfMaterialBase = c.materials.emf;
@@ -1871,6 +1882,8 @@ const sendAssignmentNotifications = async () => {
     const rentalBase = c.rental.base;
     const rentalWithMarkup = c.rental.total;
     const mileageCost = c.mileage;
+    const extrasCost = c.extras.costAll;
+    const extrasBilled = c.extras.total;
     const grandTotal = c.total;
     const remaining = (selectedWO.nte || 0) - grandTotal;
 
@@ -1898,6 +1911,8 @@ const sendAssignmentNotifications = async () => {
       trailerWithMarkup,
       rentalBase,
       rentalWithMarkup,
+      extrasCost,
+      extrasBilled,
       mileageCost,
       grandTotal,
       remaining,
@@ -2057,6 +2072,7 @@ const sendAssignmentNotifications = async () => {
               workOrder={selectedWO}
               dailyHoursLog={dailyHoursLog}
               dailyTotals={dailyTotals}
+              extraCosts={extraCosts}
             />
           )}
 
@@ -2929,6 +2945,17 @@ const sendAssignmentNotifications = async () => {
             }}
           />
 
+          {/* Additional / external costs — shop, subcontractors, rentals paid
+              outside the tech flow. Feed lib/billing (extras) → cost summary,
+              invoice lines, NTE accrued costs, profitability. */}
+          <ExtraCostsSection
+            woId={selectedWO.wo_id}
+            supabase={supabase}
+            currentUser={currentUser}
+            canEdit={isAdmin || currentUser?.role === 'office_staff'}
+            onChanged={(rows) => setExtraCosts(rows)}
+          />
+
           {/* NTE INCREASES SECTION - Compact */}
           <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-xl p-3 md:p-4">
             <div className="flex justify-between items-center mb-2">
@@ -3248,7 +3275,7 @@ const sendAssignmentNotifications = async () => {
                       } else {
                         // Accrued so far — lib/billing (legacy + team + daily log combined,
                         // tech material included, admin hours per client policy).
-                        currentCosts = calcBillable(selectedWO, { assignments: selectedWO.teamMembers || [], dailyLogs: dailyHoursLog || [] }).total;
+                        currentCosts = calcBillable(selectedWO, { assignments: selectedWO.teamMembers || [], dailyLogs: dailyHoursLog || [], extras: extraCosts }).total;
                         newNTENeeded = currentCosts + additionalTotal;
                       }
 
@@ -3580,6 +3607,12 @@ const sendAssignmentNotifications = async () => {
                 <span className="text-slate-400">Total Mileage:</span>
                 <span>{costSummary.totalMiles.toFixed(1)} mi × $1.00 = ${costSummary.mileageCost.toFixed(2)}</span>
               </div>
+              {(costSummary.extrasCost > 0 || costSummary.extrasBilled > 0) && (
+                <div className="flex justify-between col-span-2">
+                  <span className="text-slate-400">External costs (cost ${costSummary.extrasCost.toFixed(2)}):</span>
+                  <span className="text-yellow-300">billed = ${costSummary.extrasBilled.toFixed(2)}</span>
+                </div>
+              )}
             </div>
 
             <div className="border-t border-[#2d2d44]/60 pt-3 mt-3">

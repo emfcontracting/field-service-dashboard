@@ -3,6 +3,7 @@
 // Snapshot principle: saves current costs at time of creation, never recalculates
 
 import { RATES as BILLING, calcBillable, calcEstimate, round2 } from '@/lib/billing';
+import { loadExtraCosts } from '@/lib/extraCosts';
 
 // Rate constants — the numbers live in lib/billing.js; this shape is kept for
 // existing callers (RT_HOURLY / OT_HOURLY / MARKUP_PERCENT / ADMIN_HOURS).
@@ -103,11 +104,14 @@ export async function calculateExistingCosts(supabase, workOrder, currentTeamLis
       });
     }
 
+    // 3. External costs (shop, subcontractors, rentals paid outside the tech flow)
+    const extras = await loadExtraCosts(supabase, wo.wo_id).catch(() => []);
+
     // lib/billing — same formula as the invoice; admin hours per client policy.
     const c = calcBillable(wo, { hours: {
       rt: legacyTotalRT + dailyTotalRT, ot: legacyTotalOT + dailyTotalOT, miles: legacyTotalMiles + dailyTotalMiles,
       techMaterial: dailyTotalTechMaterial,
-    } });
+    }, extras });
     return {
       totalRT: c.hours.rt, totalOT: c.hours.ot, totalMiles: c.hours.miles,
       adminHours: c.adminHours,
@@ -117,6 +121,7 @@ export async function calculateExistingCosts(supabase, workOrder, currentTeamLis
       trailerBase: c.trailer.base, trailerWithMarkup: c.trailer.total,
       rentalBase: c.rental.base, rentalWithMarkup: c.rental.total,
       mileageCost: c.mileage,
+      extrasCost: c.extras.costAll, extrasBilled: c.extras.total,
       grandTotal: round2(c.total)
     };
   } catch (err) {
@@ -236,7 +241,9 @@ export function buildFixedQuoteLineItems(quote) {
   const qTrl = parseFloat(quote.trailer_with_markup) || 0;
   const qRen = parseFloat(quote.rental_with_markup) || 0;
   const qMil = parseFloat(quote.mileage_total) || 0;
-  const qLabor = Math.round((fixedTotal - (qMat + qEqp + qTrl + qRen + qMil)) * 100) / 100;
+  const qExtra = (Array.isArray(quote.extra_costs) ? quote.extra_costs : []).filter((l) => (parseFloat(l?.amount) || 0) > 0);
+  const qExtraSum = qExtra.reduce((t, l) => t + (parseFloat(l.amount) || 0), 0);
+  const qLabor = Math.round((fixedTotal - (qMat + qEqp + qTrl + qRen + qMil + qExtraSum)) * 100) / 100;
 
   const items = [];
   if (qLabor > 0) items.push({ description: 'Labor (per approved Quote)', quantity: 1, unit_price: qLabor, amount: qLabor, line_type: 'labor' });
@@ -245,6 +252,10 @@ export function buildFixedQuoteLineItems(quote) {
   if (qTrl > 0)   items.push({ description: 'Trailer', quantity: 1, unit_price: qTrl, amount: qTrl, line_type: 'equipment' });
   if (qRen > 0)   items.push({ description: 'Rental', quantity: 1, unit_price: qRen, amount: qRen, line_type: 'rental' });
   if (qMil > 0)   items.push({ description: 'Mileage', quantity: 1, unit_price: qMil, amount: qMil, line_type: 'mileage' });
+  for (const l of qExtra) {
+    const amt = Math.round(parseFloat(l.amount) * 100) / 100;
+    items.push({ description: l.description || 'Additional cost (per approved Quote)', quantity: 1, unit_price: amt, amount: amt, line_type: 'other' });
+  }
   return items;
 }
 

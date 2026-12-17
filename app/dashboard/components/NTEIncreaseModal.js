@@ -377,12 +377,20 @@ Final Cost Breakdown:
           rental_with_markup: additional.rental,
           trailer_with_markup: additional.trailer,
           mileage_total: additional.mileage,
-          extra_costs: extraLines.filter((l) => (parseFloat(l.amount) || 0) > 0).map((l) => ({ description: (l.description || '').trim() || 'Additional cost', amount: Math.round(parseFloat(l.amount) * 100) / 100 })),
-          extra_costs_total: Math.round(sumQuoteExtraLines(extraLines) * 100) / 100,
           grand_total: additional.total,
           current_costs_snapshot: currentCosts.total,
           new_nte_amount: projectedTotal,
         });
+      }
+
+      // Extra lines only when there are any — the columns come with migration
+      // 2026-12-17_work_order_extra_costs; without them a plain request must
+      // still save (the insert would fail on an unknown column otherwise).
+      const extraClean = extraLines.filter((l) => (parseFloat(l.amount) || 0) > 0)
+        .map((l) => ({ description: (l.description || '').trim() || 'Additional cost', amount: Math.round(parseFloat(l.amount) * 100) / 100 }));
+      if (!isReconciliation && (extraClean.length > 0 || (editMode && Array.isArray(existingQuote?.extra_costs)))) {
+        nteData.extra_costs = extraClean;
+        nteData.extra_costs_total = Math.round(sumQuoteExtraLines(extraClean) * 100) / 100;
       }
 
       // Chain fields only on create (sequence/supersedes are immutable per increase)

@@ -12,11 +12,18 @@
 //   FSM invoice row. Combined invoices (several WOs on one QB invoice) get
 //   the same number on each WO.
 //
-// Phase B — Coupa paid emails (sender do_not_reply@cbre.coupahost.com,
-//   subject "Invoice #<n>_UPS marked as Paid by CBRE"). Matched via the QB
-//   number from Phase A: invoices.status='paid' + paid_at=mail date, plus a
-//   comment marker on the WO. Reads the Gmail label "invoice-paid" when it
-//   exists (filter recommended), otherwise searches INBOX by sender.
+// Phase B — Coupa mails (sender do_not_reply@cbre.coupahost.com), matched
+//   via the QB number from Phase A:
+//     "Invoice #<n>_UPS is Approved to Pay by CBRE" = CIR. invoices →
+//       accepted (forward only) + approved_to_pay_at + cbre_status CIR;
+//       work_orders → cbre_posting_status CIR; cmp_date anchored to the mail
+//       date on both where empty (the 75-day payout clock). Same writes the
+//       sheet sync makes for CIR — lib/coupaPosting.js.
+//     "Invoice #<n>_UPS marked as Paid by CBRE" = paid. invoices.status='paid'
+//       + paid_at; work_orders → at least CMP.
+//   Both leave a comment marker on the WO. Reads the Gmail label
+//   "invoice-paid" when it exists (filter recommended), otherwise searches
+//   INBOX by sender.
 //
 // Params: ?days=35 (search window), ?beforeDays=0 (window end, for chunked
 // backfills), ?phase=qb|paid (default both), ?dryRun=true, ?manual=true
@@ -27,6 +34,7 @@ import { fetchMessages, sinceDays, beforeDays } from '@/lib/imap';
 import zlib from 'zlib';
 import { requireCronOrStaff } from '@/lib/serverAuth';
 import { withCronRun } from '@/lib/cronRun';
+import { postingPatchForCoupa, invoicePatchForCoupa, COUPA_APPROVED_RE, COUPA_PAID_RE } from '@/lib/coupaPosting';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
@@ -208,8 +216,8 @@ async function GET_impl(request) {
         const approvedMap = {};
         for (const mail of emails) {
           const subj = mail.subject || '';
-          const paidM = subj.match(/Invoice\s+#?(\d+)(?:_[A-Za-z]+)?\s+marked\s+as\s+Paid/i);
-          const apprM = subj.match(/Invoice\s+#?(\d+)(?:_[A-Za-z]+)?\s+is\s+Approved\s+to\s+Pay/i);
+          const paidM = subj.match(COUPA_PAID_RE);
+          const apprM = subj.match(COUPA_APPROVED_RE);
           if (paidM) {
             results.paid.processed++;
             const qbNumber = paidM[1];
@@ -225,36 +233,43 @@ async function GET_impl(request) {
           }
         }
 
-        // Approved-to-Pay: timestamp only (status stays), idempotent WO note.
+        // Approved-to-Pay = CIR. Timestamp, status forward to 'accepted',
+        // posting chain to CIR, payout clock anchored; idempotent WO note.
         for (const [qbNumber, mail] of Object.entries(approvedMap)) {
           const approvedAt = new Date(mail.date).toISOString();
           const { data: invs } = await supabase
             .from('invoices')
-            .select('invoice_id, approved_to_pay_at')
+            .select('invoice_id, status, approved_to_pay_at, cbre_status, cmp_date')
             .eq('qb_invoice_number', qbNumber);
           for (const inv of invs || []) {
-            if (inv.approved_to_pay_at) continue;
+            const patch = invoicePatchForCoupa(inv, 'CIR', mail.date);
+            if (!inv.approved_to_pay_at) patch.approved_to_pay_at = approvedAt;
+            if (!Object.keys(patch).length) continue;
             if (!dryRun) {
-              await supabase
-                .from('invoices')
-                .update({ approved_to_pay_at: approvedAt })
-                .eq('invoice_id', inv.invoice_id);
+              const { error } = await supabase.from('invoices').update(patch).eq('invoice_id', inv.invoice_id);
+              if (error) { results.paid.errors.push(`Invoice ${inv.invoice_id} (CIR): ${error.message}`); continue; }
             }
             results.paid.approvedToPay = (results.paid.approvedToPay || 0) + 1;
+            if (patch.status) results.paid.invoicesAccepted = (results.paid.invoicesAccepted || 0) + 1;
           }
           const { data: wos } = await supabase
             .from('work_orders')
-            .select('wo_id, wo_number, comments')
+            .select('wo_id, wo_number, comments, cbre_posting_status, cmp_date')
             .eq('qb_invoice_number', qbNumber);
           for (const wo of wos || []) {
+            const patch = postingPatchForCoupa(wo, 'CIR', mail.date);
             const marker = `[QB Invoice #${qbNumber} APPROVED TO PAY by CBRE`;
-            if ((wo.comments || '').includes(marker)) continue;
-            if (!dryRun) {
+            if (!(wo.comments || '').includes(marker)) {
               const ts = new Date(mail.date).toLocaleDateString('en-US', { timeZone: 'America/New_York' });
               const note = `${marker} — ${ts}]`;
-              const merged = wo.comments ? `${wo.comments}\n\n${note}` : note;
-              await supabase.from('work_orders').update({ comments: merged }).eq('wo_id', wo.wo_id);
+              patch.comments = wo.comments ? `${wo.comments}\n\n${note}` : note;
             }
+            if (!Object.keys(patch).length) continue;
+            if (!dryRun) {
+              const { error } = await supabase.from('work_orders').update(patch).eq('wo_id', wo.wo_id);
+              if (error) { results.paid.errors.push(`WO ${wo.wo_number} (CIR): ${error.message}`); continue; }
+            }
+            if (patch.cbre_posting_status) results.paid.wosToCIR = (results.paid.wosToCIR || 0) + 1;
           }
         }
 
@@ -263,11 +278,11 @@ async function GET_impl(request) {
 
           const { data: invs } = await supabase
             .from('invoices')
-            .select('invoice_id, status, paid_at')
+            .select('invoice_id, status, paid_at, cbre_status, cmp_date')
             .eq('qb_invoice_number', qbNumber);
           const { data: wos } = await supabase
             .from('work_orders')
-            .select('wo_id, wo_number, comments')
+            .select('wo_id, wo_number, comments, cbre_posting_status, cmp_date')
             .eq('qb_invoice_number', qbNumber);
 
           if ((!invs || invs.length === 0) && (!wos || wos.length === 0)) {
@@ -278,31 +293,46 @@ async function GET_impl(request) {
           }
 
           for (const inv of invs || []) {
-            if (inv.status === 'paid' && inv.paid_at) { results.paid.alreadyPaid++; continue; }
+            // Paid is the end of the chain: the CBRE status on the invoice
+            // reads CMP from here, and the payout clock gets an anchor if it
+            // never had one (late, but better than an estimate from the
+            // invoice date).
+            const patch = invoicePatchForCoupa(inv, 'CMP', mail.date);
+            if (inv.status === 'paid' && inv.paid_at) {
+              results.paid.alreadyPaid++;
+              if (!Object.keys(patch).length) continue;
+            } else {
+              patch.status = 'paid';
+              patch.paid_at = paidAt;
+            }
             if (!dryRun) {
               const { error } = await supabase
                 .from('invoices')
-                .update({ status: 'paid', paid_at: paidAt })
+                .update(patch)
                 .eq('invoice_id', inv.invoice_id);
               if (error) { results.paid.errors.push(`Invoice ${inv.invoice_id}: ${error.message}`); continue; }
             }
-            results.paid.invoicesPaid++;
+            if (patch.paid_at) results.paid.invoicesPaid++;
           }
 
           for (const wo of wos || []) {
+            const patch = postingPatchForCoupa(wo, 'CMP', mail.date);
             const marker = `[QB Invoice #${qbNumber} marked PAID by CBRE`;
-            if ((wo.comments || '').includes(marker)) continue;
-            if (!dryRun) {
+            if (!(wo.comments || '').includes(marker)) {
               const ts = new Date(mail.date).toLocaleDateString('en-US', { timeZone: 'America/New_York' });
               const note = `${marker} — ${ts}]`;
-              const merged = wo.comments ? `${wo.comments}\n\n${note}` : note;
+              patch.comments = wo.comments ? `${wo.comments}\n\n${note}` : note;
+            }
+            if (!Object.keys(patch).length) continue;
+            if (!dryRun) {
               const { error } = await supabase
                 .from('work_orders')
-                .update({ comments: merged })
+                .update(patch)
                 .eq('wo_id', wo.wo_id);
               if (error) { results.paid.errors.push(`WO ${wo.wo_number}: ${error.message}`); continue; }
             }
-            results.paid.wosAnnotated++;
+            if (patch.comments) results.paid.wosAnnotated++;
+            if (patch.cbre_posting_status) results.paid.wosToCMP = (results.paid.wosToCMP || 0) + 1;
           }
         }
       } catch (e) {

@@ -103,6 +103,9 @@ async function handle(request) {
   const allPriorities = searchParams.get('allPriorities') === 'true';
   const notify = searchParams.get('notify') !== 'false';
   const deliveryMethod = searchParams.get('via') === 'sms' ? 'sms' : 'email';
+  // One work order only — called by the database webhook the moment a
+  // technician checks in, so the arrival is queued at once. Same guards.
+  const onlyWoId = searchParams.get('wo_id') || null;
 
   const result = {
     queued: 0,
@@ -118,7 +121,7 @@ async function handle(request) {
   };
 
   try {
-    const { data: candidates, error: qErr } = await supabase
+    let candidateQuery = supabase
       .from('work_orders')
       .select([
         'wo_id', 'wo_number', 'building', 'priority', 'status',
@@ -132,6 +135,8 @@ async function handle(request) {
       .is('cbre_arrival_submitted_at', null)
       .order('created_at', { ascending: false })
       .limit(Math.min(limit * 20, 400));      // over-fetch; the guards below drop most
+    if (onlyWoId) candidateQuery = candidateQuery.eq('wo_id', onlyWoId);
+    const { data: candidates, error: qErr } = await candidateQuery;
     if (qErr) throw new Error(`work order read failed: ${qErr.message}`);
 
     if (!candidates?.length) {

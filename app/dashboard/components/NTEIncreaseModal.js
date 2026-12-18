@@ -9,6 +9,7 @@ import { getCurrentNteCeiling, markSubmittedToCBRE } from '../../mobile/services
 import { RATES, calcBillable, calcEstimate, sumQuoteExtraLines } from '@/lib/billing';
 import { loadExtraCosts } from '@/lib/extraCosts';
 import { billableComments } from '@/lib/commentsSplit';
+import { apiFetch } from '@/lib/apiClient';
 
 // Rates and formula: lib/billing.js (RATES.RT / OT / MILEAGE / MARKUP / ADMIN_HOURS).
 
@@ -437,6 +438,17 @@ Final Cost Breakdown:
           .eq('wo_id', workOrder.wo_id);
 
         if (updateError) console.error('Error updating work order NTE (verbal):', updateError);
+      }
+
+      // Written NTE → put the "Submit NTE Request" row in the Approvals tab
+      // now, not after the next 15-minute sweep. The producer applies its own
+      // rules; this only removes the wait. Best effort — the sweep is the net.
+      if (!isVerbal && result?.nte_status === 'pending') {
+        try {
+          await apiFetch(`/api/cbre/queue-nte-requests?wo_id=${encodeURIComponent(workOrder.wo_id)}&limit=1`, { method: 'POST' });
+        } catch (e) {
+          console.warn('queue-nte-requests (now) failed, the sweep will pick it up:', e?.message || e);
+        }
       }
 
       alert(editMode ? '✅ NTE Increase updated!' : '✅ NTE Increase request created!');

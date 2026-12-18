@@ -123,6 +123,10 @@ async function handle(request) {
   );
   const notify = searchParams.get('notify') !== 'false';
   const deliveryMethod = searchParams.get('via') === 'sms' ? 'sms' : 'email';
+  // One work order only — called by the database webhook when a work order
+  // is created (e-mail import, grid import), so the acknowledgement is queued
+  // at once. Same guards as the sweep.
+  const onlyWoId = searchParams.get('wo_id') || null;
 
   const result = {
     queued: 0,
@@ -137,11 +141,13 @@ async function handle(request) {
 
   try {
     // Newest first: a fresh work order is the one CBRE is actually waiting on.
-    const { data: candidates, error: qErr } = await supabase
+    let candidateQuery = supabase
       .from('cbre_acknowledgement_queue')
       .select('wo_id, wo_number, ups_building_code, priority, status, date_entered, assigned_to_field_at, days_since_dispatch')
       .order('date_entered', { ascending: false })
       .limit(Math.min(limit * 6, 200));   // over-fetch; guards below drop some
+    if (onlyWoId) candidateQuery = candidateQuery.eq('wo_id', onlyWoId);
+    const { data: candidates, error: qErr } = await candidateQuery;
     if (qErr) throw new Error(`queue read failed: ${qErr.message}`);
 
     if (!candidates?.length) {

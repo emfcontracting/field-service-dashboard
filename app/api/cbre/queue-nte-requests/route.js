@@ -88,10 +88,16 @@ async function handle(request) {
     MAX_LIMIT
   );
   const dryRun = searchParams.get('dryRun') === 'true';
+  // One work order only — the "now" path. The dashboard calls this the moment
+  // a written NTE is saved, and the database webhook calls it when a pending
+  // quote lands from the mobile app, so the request is in the Approvals tab
+  // at once instead of after the next 15-minute sweep. Same rules, same row.
+  const onlyWoId = searchParams.get('wo_id') || null;
 
   const result = {
     queued: 0,
     skipped: 0,
+    wo_id: onlyWoId || undefined,
     excluded: {
       notACbreNumber: [],
       noBuildingCode: [],
@@ -109,13 +115,15 @@ async function handle(request) {
 
   try {
     // 1) Written NTE increases not yet uploaded to CBRE (newest first).
-    const { data: quotes, error: qErr } = await supabase
+    let quoteQuery = supabase
       .from('work_order_quotes')
       .select('quote_id, wo_id, new_nte_amount, grand_total, request_type, created_at, submitted_at')
       .eq('nte_status', 'pending')
       .or('is_verbal_nte.is.null,is_verbal_nte.eq.false')
       .order('created_at', { ascending: false })
       .limit(Math.min(limit * 6, 200));
+    if (onlyWoId) quoteQuery = quoteQuery.eq('wo_id', onlyWoId);
+    const { data: quotes, error: qErr } = await quoteQuery;
     if (qErr) throw new Error(`quote query failed: ${qErr.message}`);
     if (!quotes?.length) return Response.json({ ...result, message: 'Nothing to submit.' });
 

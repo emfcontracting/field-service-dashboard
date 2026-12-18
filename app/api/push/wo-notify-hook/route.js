@@ -1,25 +1,29 @@
 // POST /api/push/wo-notify-hook
 //
-// Fired by Supabase Database Webhooks (UPDATE) to push a native notification to
-// the work order's LEAD TECH when something meaningful changes. Wire it as TWO
-// webhooks (both pointing at this same URL):
-//   1) table `work_order_quotes`, event UPDATE   → quote submitted/approved/rejected
-//   2) table `work_orders`,        event UPDATE   → flagged / returned from invoice
+// Fired by Supabase Database Webhooks to push a native notification to the
+// work order's LEAD TECH when something meaningful changes. Wire it as TWO
+// webhooks (both pointing at this same URL), each on INSERT + UPDATE:
+//   1) table `work_order_quotes` → quote submitted/approved/rejected (UPDATE)
+//                                   and a new written NTE queued at once (INSERT)
+//   2) table `work_orders`       → flagged / returned from invoice (UPDATE),
+//                                   check-in → arrival queued, new WO → ack queued
 //
 // Supabase sends: { type, table, schema, record, old_record }.
 //
-// It does a second, unrelated job: the moment a change makes a completion
-// reportable to CBRE, the approval row is queued right here instead of waiting
-// for the next 15-minute sweep. The webhook is the right place for it because
-// it watches the TABLE, not the caller — the dashboard, the mobile app, the
-// e-mail import, the grid import and SQL run by hand all pass through it. The
-// sweep stays as the net. See lib/queueCompletionNow.js.
+// It does a second job: the moment a change makes something reportable to
+// CBRE, the approval row is queued right here instead of waiting for the next
+// 15-minute sweep — completions (lib/queueCompletionNow.js), NTE requests,
+// site arrivals and acknowledgements (lib/cbreQueueNow.js). The webhook is
+// the right place for it because it watches the TABLE, not the caller — the
+// dashboard, the mobile app, the e-mail import, the grid import and SQL run
+// by hand all pass through it. The sweeps stay as the net.
 
 import { NextResponse } from 'next/server';
 import { notifyTech } from '@/lib/expoPush';
 import { getSupabase } from '@/lib/supabase';
 import { requireHook } from '@/lib/serverAuth';
 import { queueCompletionNow, completionTriggerChanged } from '@/lib/queueCompletionNow';
+import { queueNow } from '@/lib/cbreQueueNow';
 
 const QUOTE_MSG = {
   submitted: { title: '📤 Quote submitted to CBRE', body: (wo) => `${wo.wo_number} — waiting on CBRE approval` },
@@ -102,7 +106,22 @@ export async function POST(request) {
       queued = await queueCompletionNow(woId);
     }
 
-    return NextResponse.json({ ok: true, table, results, queued });
+    // ── Queue NTE request / arrival / acknowledgement immediately ──────────
+    // Each producer re-checks its own rules for this one work order; a row
+    // that already exists costs nothing (unique index). Only the events that
+    // can create new work are forwarded, so the webhook stays cheap.
+    const now = [];
+    const isInsert = payload.type === 'INSERT';
+    if (woId && table === 'work_order_quotes') {
+      // A written NTE just saved (INSERT) or re-opened to pending (UPDATE).
+      const pendingNow = rec.nte_status === 'pending' && !rec.is_verbal_nte;
+      if (pendingNow && (isInsert || old.nte_status !== 'pending')) now.push(await queueNow('nte', woId));
+    } else if (woId && table === 'work_orders') {
+      if (isInsert) now.push(await queueNow('acknowledge', woId));
+      if (rec.time_in && rec.time_in !== old.time_in) now.push(await queueNow('arrival', woId));
+    }
+
+    return NextResponse.json({ ok: true, table, results, queued, now });
   } catch (err) {
     console.error('wo-notify-hook error:', err);
     return NextResponse.json({ error: err.message }, { status: 500 });

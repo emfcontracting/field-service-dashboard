@@ -102,7 +102,8 @@ export async function GET(request) {
       
       const issues = [];
       const woNumber = workOrder.wo_number || '';
-      const isPM = woNumber.toUpperCase().startsWith('P');
+      // PM = P + digits only; PJ (project) and PK (peak) are not PMs.
+      const isPM = /^P\d+$/i.test(woNumber);
       
       const completedStatuses = ['Completed', 'Invoiced', 'Closed'];
       if (!completedStatuses.includes(workOrder.status)) {

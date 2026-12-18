@@ -28,8 +28,9 @@ import { applyQuoteApproval } from '@/lib/quoteApproval';
 import {
   parseGridExport, reconcileGrid, gridSummary,
   GRID_OUTCOME, GRID_REFRESHABLE, GRID_CREATABLE,
-  gridStampPatch, gridNewWorkOrder, approvingRows, unknownCodeRows,
+  gridStampPatch, gridNewWorkOrder, approvingRows, unknownCodeRows, closeoutRows,
 } from '@/lib/cbreGridReport';
+import { AGING_GRACE_DAYS } from '@/lib/agingRisk';
 
 const supabase = getSupabase();
 
@@ -63,6 +64,10 @@ export default function CBREGridSyncView({ currentUser }) {
   // "we already billed" or "closed here", where the approval still counts.
   const approvals   = useMemo(() => approvingRows(rows), [rows]);
   const unknownCodes = useMemo(() => unknownCodeRows(rows), [rows]);
+  // DRC rows: CBRE has flagged these for close-out. Counted across every
+  // bucket — being billed or acknowledged here does not stop CBRE's clock.
+  const closeouts   = useMemo(() => closeoutRows(rows), [rows]);
+  const closeoutsNew = useMemo(() => closeouts.filter(r => r.wo && !r.wo.cbre_closeout_deadline), [closeouts]);
 
   const reset = () => {
     setRows(null); setApplied(null); setError(''); setFileName(''); setCreateSelected(new Set()); setReport(null);
@@ -138,6 +143,7 @@ export default function CBREGridSyncView({ currentUser }) {
       'That records the grid status, how many days past target, and that CBRE listed it as open today.',
     ];
     if (approvals.length) lines.push('', `${approvals.length} of them also move to "quote approved" — CBRE has decided the NTE and FSM still shows it waiting. The approved amount is carried over from the newest open quote onto the work order, exactly as the approval e-mail does it. Nothing else about the CBRE status is touched.`);
+    if (closeoutsNew.length) lines.push('', `${closeoutsNew.length} show DRC (review to close) with no close-out date on file yet: they get today + ${AGING_GRACE_DAYS} days as the deadline, until CBRE's warning e-mail names the exact date.`);
     if (toCreate.length) lines.push('', `${toCreate.length} work order(s) CBRE dispatched but FSM never received will be created as pending — without an NTE, because the grid export does not carry one.`);
     if (!confirm(lines.join('\n'))) return;
 
@@ -233,6 +239,16 @@ export default function CBREGridSyncView({ currentUser }) {
             </div>
           )}
 
+          {closeouts.length > 0 && (
+            <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+              <strong>🛑 {closeouts.length} work order{closeouts.length !== 1 ? 's' : ''} CBRE has put in DRC — No Activity, Review to Close.</strong>{' '}
+              CBRE closes these {AGING_GRACE_DAYS} days after flagging, and a closed work order cannot be reopened for billing.
+              Move the target date, update the status, or complete and invoice each one before then:{' '}
+              {closeouts.map(r => r.wo_number).join(', ')}.
+              {closeoutsNew.length > 0 && <> {closeoutsNew.length} of them had no close-out date on file; applying stamps today + {AGING_GRACE_DAYS} days.</>}
+            </div>
+          )}
+
           {approvals.length > 0 && (
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
               <strong>{approvals.length} NTE request{approvals.length !== 1 ? 's have' : ' has'} been approved at CBRE</strong> while FSM still shows them waiting.
@@ -315,7 +331,7 @@ export default function CBREGridSyncView({ currentUser }) {
                       <td className="px-4 py-2 font-mono text-blue-400">{r.wo_number}</td>
                       <td className="px-4 py-2 text-slate-400 text-xs">{r.building || '—'}</td>
                       <td className="px-4 py-2 text-slate-500 text-xs">{fmtDate(r.date_entered)}</td>
-                      <td className="px-4 py-2 text-slate-300 text-xs">{r.grid_status || '—'}</td>
+                      <td className={`px-4 py-2 text-xs ${r.closeout ? 'text-red-400 font-semibold' : 'text-slate-300'}`}>{r.closeout ? '🛑 ' : ''}{r.grid_status || '—'}</td>
                       <td className={`px-4 py-2 text-right font-mono text-xs ${r.past_target_days > 60 ? 'text-red-400' : r.past_target_days > 0 ? 'text-amber-400' : 'text-slate-600'}`}>
                         {r.past_target_days ?? '—'}
                       </td>

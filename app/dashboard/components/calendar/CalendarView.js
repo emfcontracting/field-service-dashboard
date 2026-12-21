@@ -21,7 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { addDays, weekOf, monthGrid, buildCalendarEvents, summarize, planBacklog, UNASSIGNED } from '@/lib/calendarEvents';
+import { addDays, weekOf, monthGrid, buildCalendarEvents, summarize, planBacklog, pseudoName, UNASSIGNED } from '@/lib/calendarEvents';
 import { todayET } from '@/lib/dates';
 import { siteCode } from '@/lib/siteDistances';
 import { apiFetch } from '@/lib/apiClient';
@@ -31,7 +31,9 @@ import DayPanel from './DayPanel';
 import PlanBacklog from './PlanBacklog';
 import CapacityPanel from './CapacityPanel';
 
-const WO_SELECT = 'wo_id, wo_number, building, status, priority, nte, lead_tech_id, scheduled_date, assigned_to_field_at, target_completion_at, time_in, time_out, date_entered, work_order_description, cbre_status, client_type, lead_tech:users!lead_tech_id(first_name, last_name)';
+// `comments` is here for the check-in lines of the time before
+// work_order_time_log existed (lib/checkinLines.js).
+const WO_SELECT = 'wo_id, wo_number, building, status, priority, nte, lead_tech_id, scheduled_date, assigned_to_field_at, target_completion_at, time_in, time_out, date_entered, work_order_description, comments, cbre_status, client_type, lead_tech:users!lead_tech_id(first_name, last_name)';
 
 const TECH_ROLES = ['lead_tech', 'tech', 'helper'];
 
@@ -73,6 +75,8 @@ export default function CalendarView({ workOrders, users, supabase, refreshWorkO
   const techById = useMemo(() => new Map(techs.map((t) => [t.user_id, t])), [techs]);
   const techName = useCallback((id) => {
     if (!id || id === UNASSIGNED) return 'Unassigned';
+    const pn = pseudoName(id);
+    if (pn) return `${pn} (name only)`;
     const t = techById.get(id) || (users || []).find((u) => u.user_id === id);
     return t ? `${t.first_name} ${t.last_name}` : 'Unknown';
   }, [techById, users]);
@@ -143,8 +147,8 @@ export default function CalendarView({ workOrders, users, supabase, refreshWorkO
 
   // ── events ──────────────────────────────────────────────────────────────
   const model = useMemo(() => buildCalendarEvents({
-    workOrders: range.rangeWos, hoursLogs: range.hoursLogs, timeLogs: range.timeLogs, assignments: range.assignments, from, to,
-  }), [range, from, to]);
+    workOrders: range.rangeWos, hoursLogs: range.hoursLogs, timeLogs: range.timeLogs, assignments: range.assignments, users, from, to,
+  }), [range, users, from, to]);
 
   const availByTechDay = useMemo(() => {
     const m = {};

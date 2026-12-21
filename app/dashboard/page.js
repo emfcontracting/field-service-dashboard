@@ -195,7 +195,7 @@ function DashboardContent() {
       case 'cockpit':
         return <CockpitView data={todayData} users={users} loading={loading} supabase={supabase} onSelectWorkOrder={setSelectedWO} goView={goView} />;
       case 'calendar':
-        return <CalendarView workOrders={workOrders} users={users} supabase={supabase} refreshWorkOrders={refreshWorkOrders} onSelectWorkOrder={setSelectedWO} />;
+        return <CalendarView workOrders={workOrders} users={users} supabase={supabase} refreshWorkOrders={refreshWorkOrders} onSelectWorkOrder={setSelectedWO} currentUser={currentUser} />;
       case 'missing-hours':
         return <MissingHoursView workOrders={workOrders} users={users} supabase={supabase} onSelectWorkOrder={setSelectedWO} refreshWorkOrders={refreshWorkOrders} />;
       case 'availability':

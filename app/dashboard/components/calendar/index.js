@@ -1,8 +1,9 @@
 // app/dashboard/components/calendar/index.js
 
 export { default as CalendarView } from './CalendarView';
-export { default as CalendarGrid } from './CalendarGrid';
-export { default as CalendarDayCell } from './CalendarDayCell';
-export { default as CalendarWeekView } from './CalendarWeekView';
-export { default as CalendarWorkOrderCard } from './CalendarWorkOrderCard';
+export { default as WeekBoard } from './WeekBoard';
+export { default as MonthGrid } from './MonthGrid';
+export { default as DayPanel } from './DayPanel';
+export { default as PlanBacklog } from './PlanBacklog';
 export { default as CapacityPanel } from './CapacityPanel';
+export { default as EventChip } from './EventChip';

@@ -14,11 +14,14 @@
 // THE DISTANCE CHECK: lib/siteDistances.js says how long the drive from the
 // Columbia Air Hub to that site takes, and therefore what an arrival can
 // plausibly look like. A check-in inside the window is queued ready to send.
-// One outside it is still queued — nothing is hidden — but flagged, and when
-// the timestamp itself cannot be right (before dispatch, or one of the sixteen
-// corrupt values in the data) the date is deliberately LEFT OUT of the payload
-// so it cannot be submitted by accident. A wrong arrival on CBRE's permanent
-// record is worse than a missing one.
+// One outside it is still queued — nothing is hidden — but flagged: too fast
+// for the drive usually means the tech was already on site or nearby, and
+// the check-in is still the arrival, so it goes into the form with a ⚠ for
+// the office to look at. Only when the timestamp itself cannot be right
+// (before dispatch, or one of the sixteen corrupt values in the data) is the
+// date deliberately LEFT OUT of the payload so it cannot be submitted by
+// accident. A wrong arrival on CBRE's permanent record is worse than a
+// missing one.
 //
 // SCOPE: P1 and P2 only. That is where the response rate bites and where a
 // check-in really is the arrival. A P4 attended next Tuesday is within its own
@@ -74,9 +77,9 @@ function arrivalComment(wo, check) {
   const t = to12h(wo.time_in);
   const when = `${fmtDate(wo.time_in) || '?'}${t ? ` ${t.time} ${t.ampm}` : ''}`;
   const base = `Technician arrived on site ${when} ET. Actual arrival, not an estimate — please record as Site Arrival.`;
-  return check.verdict === 'late'
-    ? `${base} Response ${check.hours.toFixed(1)}h from dispatch.`
-    : base;
+  if (check.verdict === 'late') return `${base} Response ${check.hours.toFixed(1)}h from dispatch.`;
+  if (check.verdict === 'early') return `${base} Response ${check.hours.toFixed(1)}h from dispatch — technician was already on site / in the area.`;
+  return base;
 }
 
 async function GET_impl(request) { return handle(request); }
